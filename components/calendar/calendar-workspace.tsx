@@ -126,12 +126,13 @@ export function CalendarWorkspace({
       </div>
       <div className="mt-2 grid grid-cols-7 gap-1" role="grid" aria-label={t.title}>
         {dates.map((day,i)=>day?(
-          <button key={day} type="button" aria-label={day+" : "+countLabel(day)}
+          <button key={day} type="button" aria-label={day} aria-describedby={"count-"+day}
             aria-pressed={safeSelected===day} onClick={()=>choose(day)}
             className={"relative flex min-h-12 flex-col items-center justify-center rounded-xl border text-sm font-semibold transition-colors " +
               (safeSelected===day?"border-accent bg-accent text-accent-ink":
                day===today?"border-accent text-accent":"border-transparent hover:border-line hover:bg-surface-2")}>
             {Number(day.slice(-2))}
+            <span id={"count-"+day} className="sr-only">{countLabel(day)}</span>
             {counts.get(day)
               ? <DayDots {...counts.get(day)!} inverted={safeSelected===day}/>
               : events.some(e=>e.eventDate===day)
