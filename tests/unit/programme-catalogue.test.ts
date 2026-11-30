@@ -1,3 +1,4 @@
+import { isRoadProgramme } from "@/lib/training/road-to-6a/programme";
 import { describe, expect, it } from "vitest";
 import { areasDictionary } from "@/lib/i18n/areas";
 import { planRow, trainingPlanSchema, phaseAt, phasesOf } from "@/lib/training/plans";
@@ -26,7 +27,11 @@ describe("programme catalogue", () => {
 
   it("every programme ends with a lighter week and has a source", () => {
     for (const p of PROGRAMME_CATALOGUE) {
-      expect(p.phases.at(-1)?.kind, p.id).toBe("DELOAD");
+      if (isRoadProgramme(p.id)) {
+        // Road to 6A ends on its attempt week (light: mobility, easy laps and rested attempts), after the lighter week 8.
+        expect(p.phases.at(-1)?.kind, p.id).toBe("PERFORMANCE");
+        expect(p.phases.some((x) => x.kind === "DELOAD"), p.id).toBe(true);
+      } else expect(p.phases.at(-1)?.kind, p.id).toBe("DELOAD");
       expect(p.source.url, p.id).toMatch(/^https:\/\//);
       expect(p.summary.fr.length, p.id).toBeLessThanOrEqual(160);
     }

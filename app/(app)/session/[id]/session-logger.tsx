@@ -12,7 +12,7 @@ import { RouteSession } from "./route-session";
 type View = NonNullable<Awaited<ReturnType<typeof loadSessionView>>>;
 
 export const ROUTE_ASCENT_COLUMNS =
-  "id,session_id,client_id,route_name,grade,style,result,falls,wall_angle,created_at,route_project_id,native_grade,native_grade_system,tries,notes";
+  "id,session_id,client_id,route_name,grade,style,result,falls,wall_angle,created_at,route_project_id,native_grade,native_grade_system,tries,notes,pump,reached_pct,stop_reason,moves";
 
 export async function loadRouteAscents(viewer: Viewer, sessionId: string): Promise<RouteAscentRow[]> {
   const { data } = await viewer.supabase.from("route_ascents").select(ROUTE_ASCENT_COLUMNS)

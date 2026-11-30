@@ -1435,6 +1435,9 @@ test("J — any programme can be the one in progress, and the rival has a face, 
   await pick.selectOption(other!);
   await follow.getByRole("button", { name: "Suivre ce programme" }).click();
   await expect(follow.getByTestId("followed-since")).toBeVisible();
+  // "Followed since" may already show the earlier programme: wait until the new one is the followed one
+  // (its button turns off once the page has refreshed), so the reload cannot race the server action.
+  await expect(follow.getByRole("button", { name: "Suivre ce programme" })).toBeDisabled();
   await page.reload();
   await expect(page.getByRole("region", { name: "Programme suivi" }).getByLabel("Choisir le programme")).toHaveValue(other!);
 

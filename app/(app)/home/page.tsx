@@ -1,3 +1,5 @@
+import { RoadGoalCard } from "@/components/training/road-goal-card";
+import { loadRoadSummary } from "@/lib/data/road-to-6a";
 import Link from "next/link";
 import Image from "next/image";
 import { AreaCard } from "@/components/layout/area-card";
@@ -69,11 +71,12 @@ export default async function HomePage() {
       week: pactWeek(rival.pact, pactClock(rival.pact, today)) + 1 };
   })() : null;
   // The programmes in progress: the training programme, Reconquête mobilité, hip mobility.
-  const [programme, rebuild, { data: hipEnrollment }, { data: hipNext }] = await Promise.all([
+  const [programme, rebuild, { data: hipEnrollment }, { data: hipNext }, road] = await Promise.all([
     loadProgramme(viewer.supabase, today), loadRebuild(viewer.supabase),
     viewer.supabase.from("mobility_enrollments").select("working_level, status").eq("programme", HIP_PROGRAMME).maybeSingle(),
     viewer.supabase.from("training_sessions").select("scheduled_date").eq("method_id", HIP_METHOD_ID).eq("status", "PLANNED")
       .gte("scheduled_date", today).order("scheduled_date").limit(1).maybeSingle(),
+    loadRoadSummary(viewer.supabase, today),
   ]);
   const programmesText = areasDictionary(locale).programmes;
   const pv = programme.view;
@@ -138,6 +141,8 @@ export default async function HomePage() {
         <Link href="/session/board-plan" className={linkClass}>{boardsDictionary(locale).plan.homeLink} <IconNext /></Link>
       </p>
     </div>
+
+    {road && road.view.status !== "ABANDONED" ? <RoadGoalCard locale={locale} summary={road} /> : null}
 
     {rival && duel ? <DuelBanner locale={locale} name={rival.pact.displayName} standing={duel.standing}
       week={duel.week} total={rival.pact.horizonWeeks} portrait={rival.settings.portrait} avatar={duel.avatar} photo={duel.photo} rivalPhoto={duel.rivalPhoto}

@@ -22,6 +22,7 @@ import { isColourSystem } from "@/lib/grading/conversions";
 import { sessionEditDictionary } from "@/lib/i18n/session-edit";
 import { buttonClass, dangerLinkClass, iconButtonClass, linkClass, segmentClass, segmentGroupClass, toggleClass } from "@/components/ui/button";
 import { IconComment, IconStar, LiveDot } from "@/components/ui/icons";
+import { AttemptDetails } from "@/components/climbing/attempt-details";
 
 type Grade = (typeof FRENCH_ROUTE_GRADES)[number];
 
@@ -335,6 +336,7 @@ export function RouteSession({ sessionId, gymId, gymName, startedAt, initialAsce
                 <button type="button" onClick={saveComment} className={buttonClass("primary", "sm")}>{L.save}</button>
               </span> : <button type="button" onClick={() => setEditing({ id: a.id, notes: a.notes })}
                 className={cn(linkClass, "mt-1 mr-3 text-xs")}><IconComment /> {a.notes ? L.editComment : L.addComment}</button>}
+              <AttemptDetails locale={locale} ascent={a} onSaved={(patch) => setAscents((list) => list.map((x) => x.id === a.id ? { ...x, ...patch } : x))} />
               {a.route_name && !a.route_project_id ? <button type="button" disabled={pending} onClick={() => trackAsProject(a)}
                 className={cn(linkClass, "mt-1 mr-3 text-xs")}><IconStar /> {r.followAsProject}</button> : null}
               <Link href={`/route/${a.id}`} className={cn(linkClass, "mt-1 text-xs")}>{r.details} ›</Link>

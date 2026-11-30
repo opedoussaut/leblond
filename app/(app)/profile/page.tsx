@@ -15,6 +15,9 @@ import { AVATAR_LEVELS } from "@/lib/analytics/avatar";
 import { viewerPicture } from "@/lib/data/profile-picture";
 import { ProfilePicture } from "@/components/training/profile-picture";
 import { linkClass } from "@/components/ui/button";
+import { HomeEquipmentForm } from "@/components/training/road-to-6a";
+import { roadDictionary } from "@/lib/i18n/road-to-6a";
+import { equipmentOf } from "@/lib/training/road-to-6a/equipment";
 
 export const metadata = { title: "Profil" };
 
@@ -72,6 +75,12 @@ export default async function ProfilePage() {
             <dd className="font-semibold">{p.preferred_language === "en" ? t.settings.languageEn : t.settings.languageFr}</dd>
           </div>
         </dl>
+      </Card>
+      <Card id="home-equipment" className="scroll-mt-24">
+        <SectionTitle>{roadDictionary(locale).equipmentTitle}</SectionTitle>
+        <div className="mt-2">
+          <HomeEquipmentForm locale={locale} initial={equipmentOf(p.home_equipment)} initialKettlebellKg={p.home_kettlebell_max_kg} />
+        </div>
       </Card>
       <Card>
         <SectionTitle>{t.profile.links}</SectionTitle>

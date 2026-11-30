@@ -10,6 +10,7 @@ import {
 } from "@/lib/actions/training-sessions";
 import { fmt, type Locale } from "@/lib/i18n";
 import { trainingSessionDictionary } from "@/lib/i18n/training-session";
+import { roadDictionary } from "@/lib/i18n/road-to-6a";
 import { coachSessionsDictionary } from "@/lib/i18n/coach-sessions";
 import { demoUrl, musclewikiUrl } from "@/lib/training/coach-sessions";
 import {
@@ -378,6 +379,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
                     s.loadKg !== null ? `${s.loadKg > 0 ? "+" : ""}${s.loadKg} kg` : null,
                     s.edgeMm ? `${s.edgeMm} mm` : null,
                     mob && s.side && s.side !== "BOTH" ? m.sides[s.side] : null,
+                    !mob && current.instructions.perHand && s.side && s.side !== "BOTH" ? roadDictionary(locale).hands[s.side] : null,
                     mob && s.variant && s.variant !== "STANDARD" ? (s.variant === "EASIER" ? m.easier : m.harder) : null,
                     mob && s.controlled === false ? m.notQuite : null,
                     mob && s.discomfort ? `${m.discomfort.split(" (")[0]} ${s.discomfort}/10` : null,
@@ -558,9 +560,14 @@ function MobilitySetLogger({ locale, exercise, onLog }: {
 
 /** Inputs for the next set, pre-filled with the exercise targets. Remounted per exercise. */
 function SetLogger({ locale, exercise, onLog }: {
-  locale: Locale; exercise: TrainingExercise; onLog: (v: Pick<TrainingSet, "reps" | "seconds" | "loadKg" | "edgeMm">) => void;
+  locale: Locale; exercise: TrainingExercise; onLog: (v: Pick<TrainingSet, "reps" | "seconds" | "loadKg" | "edgeMm"> & Partial<Pick<TrainingSet, "side">>) => void;
 }) {
   const t = trainingSessionDictionary(locale);
+  const road = roadDictionary(locale);
+  // One-hand exercises (Road to 6A no-hangs): the hand alternates, starting from the one not done last.
+  const perHand = exercise.instructions.perHand === true;
+  const lastSide = exercise.sets.at(-1)?.side;
+  const [hand, setHand] = useState<"LEFT" | "RIGHT">(lastSide === "LEFT" ? "RIGHT" : "LEFT");
   const isTime = exercise.modality === "TIME" || exercise.modality === "FREE";
   const [reps, setReps] = useState(exercise.targetReps ? String(exercise.targetReps) : "");
   const [seconds, setSeconds] = useState(exercise.targetSeconds
@@ -577,7 +584,9 @@ function SetLogger({ locale, exercise, onLog }: {
       seconds: sec === null ? null : Math.max(0, Math.round(sec * (isTime ? 60 : 1))),
       loadKg: kg === null ? null : Math.round(kg * 2) / 2,
       edgeMm: plannedEdge && mm !== null ? Math.min(60, Math.max(3, Math.round(mm))) : null,
+      ...(perHand ? { side: hand } : {}),
     });
+    if (perHand) setHand(hand === "LEFT" ? "RIGHT" : "LEFT");
   }
   return <>
     <div className="mt-2 grid grid-cols-2 gap-3">
@@ -608,9 +617,16 @@ function SetLogger({ locale, exercise, onLog }: {
         </div>
       ) : null}
     </div>
+    {perHand ? <fieldset className="mt-3">
+      <legend className="text-sm font-semibold">{road.hand}</legend>
+      <div className="mt-1 flex gap-2">
+        {(["LEFT", "RIGHT"] as const).map((x) => <button key={x} type="button" aria-pressed={hand === x} onClick={() => setHand(x)}
+          className={toggleClass(hand === x)}>{road.hands[x]}</button>)}
+      </div>
+    </fieldset> : null}
     <button type="button" onClick={submit}
       className={buttonClass("primary", "md", "mt-4 w-full text-lg active:scale-[0.99]")}>
-      <IconCheck /> {t.logSet}
+      <IconCheck /> {t.logSet}{perHand ? " · " + road.hands[hand] : ""}
     </button>
   </>;
 }

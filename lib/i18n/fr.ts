@@ -51,6 +51,7 @@ export const fr = {
     calendar: "Agenda",
     projects: "Projets",
     myProgrammes: "Mes programmes",
+    roadTo6a: "Road to 6A",
     away: "En déplacement",
     library: "Bibliothèque",
     rivalDuel: "Duel",

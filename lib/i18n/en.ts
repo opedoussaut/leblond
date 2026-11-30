@@ -48,6 +48,7 @@ export const en: Dictionary = {
     calendar: "Calendar",
     projects: "Projects",
     myProgrammes: "My programmes",
+    roadTo6a: "Road to 6A",
     away: "Away Training",
     library: "Library",
     rivalDuel: "Duel",

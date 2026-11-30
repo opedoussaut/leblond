@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { METHODS_FOR_PLANS } from "./catalogue";
+import { parsePlanSessionRef } from "./road-to-6a";
 
 const methodIds = new Set(METHODS_FOR_PLANS.map((method) => method.id));
 
@@ -48,6 +49,8 @@ export const planSessionSchema = z.object({
   title: z.string().trim().min(1).max(80).optional(),
   /** Done only if there is time or the mood (a second outdoor day, open climbing). */
   optional: z.boolean().optional(),
+  /** Starts a permanent LEBLOND séance ("r6a:<séance>:<level>", Road to 6A) instead of the Atlas template. */
+  sessionRef: z.string().max(60).refine((r) => parsePlanSessionRef(r) !== null, "Unknown séance").optional(),
 }).strict().refine((s) => s.methodId !== null || !!s.title, "A session outside the Atlas needs a title");
 
 /**

@@ -20,6 +20,22 @@ export const isTopped = (r: RouteResult) => r !== "ATTEMPT";
 /** Onsight and flash only exist on the first ascent of a route. */
 export const isFirstGoOnly = (r: RouteResult) => r === "ONSIGHT" || r === "FLASH";
 
+/** Why a climb stopped short (self-reported): forearm pump, fingers opening, technique, fear, pain, breath, other. */
+export const STOP_REASONS = ["PUMP", "FINGERS_OPENING", "TECHNIQUE", "FEAR", "PAIN", "BREATH", "OTHER"] as const;
+export type StopReason = (typeof STOP_REASONS)[number];
+
+/**
+ * Optional details of an attempt, for route progress (Road to 6A): pump felt at
+ * the end (0–10), the share of the route climbed (estimate, %), why it stopped
+ * and the number of moves when counted. All self-reported estimates.
+ */
+export const attemptDetailsShape = {
+  pump: z.number().int().min(0).max(10).nullable().optional(),
+  reachedPct: z.number().int().min(0).max(100).nullable().optional(),
+  stopReason: z.enum(STOP_REASONS).nullable().optional(),
+  moves: z.number().int().min(1).max(300).nullable().optional(),
+};
+
 export function routeGradeIndex(grade: string): number {
   return (FRENCH_ROUTE_GRADES as readonly string[]).indexOf(grade);
 }
@@ -44,6 +60,7 @@ export const logRouteAscentSchema = z.object({
   extraClientIds: z.array(z.guid()).max(29).default([]),
   /** Keep this route as a project (creates it from the name, or "Projet <grade>"). Single line only. */
   asProject: z.boolean().default(false),
+  ...attemptDetailsShape,
 }).strict()
   .refine((v) => !isClean(v.result) || !v.falls, "A clean ascent has no falls")
   .refine((v) => !isFirstGoOnly(v.result) || v.tries === 1, "Onsight and flash are first-go results")
@@ -66,6 +83,7 @@ export const updateRouteAscentSchema = z.object({
   topoRef: z.string().trim().max(160).optional(),
   /** Link to the original topo / guide page (https), never a copy of it. */
   topoUrl: z.union([z.string().trim().max(500).regex(/^https:\/\/\S+$/), z.literal("")]).optional(),
+  ...attemptDetailsShape,
 }).strict()
   .refine((v) => !v.result || !isClean(v.result) || !v.falls, "A clean ascent has no falls")
   .refine((v) => !v.result || !isFirstGoOnly(v.result) || v.tries === undefined || v.tries === 1, "Onsight and flash are first-go results");
