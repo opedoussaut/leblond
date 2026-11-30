@@ -68,7 +68,8 @@ export async function loadProgramme(supabase: ServerSupabase, today = localDate_
   // Week n of a programme in phases uses that phase's weekly template.
   const planAt = (row: { id: string; name: string }, parsed: NonNullable<ReturnType<typeof planFromRow>>, startDate: string): ProgrammePlan => {
     const week = Math.floor(Math.max(0, daysBetween(startDate, today)) / 7) + 1;
-    return { id: row.id, name: row.name, sessions: phaseAt(phasesOf(parsed), week).phase.sessions };
+    const { phase, index } = phaseAt(phasesOf(parsed), week);
+    return { id: row.id, name: row.name, sessions: phase.sessions, phaseIndex: index };
   };
 
   let view: ProgrammeView | null = null;

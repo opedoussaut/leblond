@@ -31,6 +31,11 @@ import { rebuildDictionary } from "@/lib/i18n/mobility-rebuild";
 import { TOTAL_SESSIONS } from "@/lib/training/mobility-rebuild/engine";
 import { HIP_METHOD_ID, HIP_PROGRAMME } from "@/lib/training/hip-mobility/content";
 import { planLabel, shortGoal } from "@/lib/training/plan-label";
+import { calendarDayItems, countByDay, templateDayItems } from "@/lib/calendar/day-summary";
+import { DayDots } from "@/components/calendar/day-dots";
+import { CalendarEntrySessionButton, PlanDayStartButton } from "@/components/training/session-actions";
+import { METHODS_FOR_PLANS } from "@/lib/training/catalogue";
+import { methodName } from "@/lib/i18n/method-titles";
 
 /**
  * Aujourd'hui: what to do now. A live séance first, then one button to start
@@ -51,14 +56,16 @@ export default async function HomePage() {
   const dateLabel = formatDate(today + "T12:00:00", locale, { weekday: "long", day: "numeric", month: "long" });
   // A day earlier than Monday in UTC, so a séance just after midnight in Paris is not missed.
   const since = new Date(Date.parse(monday + "T00:00:00Z") - 86_400_000).toISOString();
-  const [{ data: live }, { data: training }, { count: plans }, { data: dayCheck }, { data: weekTraining }, { data: weekClimbs }] = await Promise.all([
+  const [{ data: live }, { data: training }, { count: plans }, { data: dayCheck }, { data: weekTraining }, { data: weekClimbs }, { data: weekEntries }] = await Promise.all([
     viewer.supabase.from("sessions").select("id, gyms(name)").is("ended_at", null).limit(1).maybeSingle(),
     viewer.supabase.from("training_sessions").select("id, title").eq("status", "IN_PROGRESS").limit(1).maybeSingle(),
     viewer.supabase.from("training_plans").select("id", { count: "exact", head: true }),
     viewer.supabase.from("training_day_checks").select("sleep, fatigue, soreness, pain, minutes_available, outcome").eq("check_date", today).limit(1).maybeSingle(),
-    viewer.supabase.from("training_sessions").select("id, title, status, scheduled_date, scheduled_time, planned_minutes")
+    viewer.supabase.from("training_sessions").select("id, title, status, scheduled_date, scheduled_time, planned_minutes, plan_id, plan_session_index, calendar_entry_id")
       .gte("scheduled_date", week[0]).lte("scheduled_date", week[6]).order("scheduled_time", { ascending: true }),
     viewer.supabase.from("sessions").select("id, started_at").gte("started_at", since).not("ended_at", "is", null),
+    viewer.supabase.from("calendar_entries").select("id, event_date, start_time, title, kind, status, duration_minutes")
+      .gte("event_date", week[0]).lte("event_date", week[6]).order("start_time"),
   ]);
   // The duel, only while a pact is open.
   const rival = await loadOpenRival(viewer.supabase);
@@ -102,13 +109,29 @@ export default async function HomePage() {
     pain: dayPain.success ? dayPain.data : [], minutes: dayCheck.minutes_available,
   } : null;
   const plannedToday = (weekTraining ?? []).filter((s) => s.scheduled_date === today && s.status === "PLANNED");
-  const days = week.map((date) => {
-    const training = (weekTraining ?? []).filter((s) => s.scheduled_date === date);
-    const planned = training.filter((s) => s.status === "PLANNED").length;
-    const done = training.filter((s) => s.status === "COMPLETED").length
-      + (weekClimbs ?? []).filter((s) => localDate_(new Date(s.started_at)) === date).length;
-    return { date, planned, done };
-  });
+  // The followed programme's séances live in its weekly template until started or scheduled:
+  // those no séance record stands for are planned today and later, missed on past days.
+  const trainings = (weekTraining ?? []).flatMap((s) => s.scheduled_date ? [{
+    date: s.scheduled_date, eventDate: s.scheduled_date, status: s.status, title: s.title,
+    planId: s.plan_id, planSessionIndex: s.plan_session_index, calendarEntryId: s.calendar_entry_id,
+  }] : []);
+  const plan = pv?.plan && !pv.finished ? pv.plan : null;
+  const template = plan && pv ? templateDayItems({ today, planId: plan.id, startDate: pv.startDate, dates: week, sessions: plan.sessions, trainings }) : [];
+  const templateToday = plan ? template.filter((x) => x.date === today && x.state === "PLANNED").map((x) => ({ index: x.index, session: plan.sessions[x.index] })) : [];
+  const linkedEntries = new Set(trainings.map((s) => s.calendarEntryId).filter(Boolean));
+  const entriesToday = (weekEntries ?? []).filter((e) => e.event_date === today && e.status === "PLANNED" && e.kind !== "REST" && !linkedEntries.has(e.id));
+  const counts = countByDay([
+    ...calendarDayItems({
+      today, trainings,
+      sessions: (weekClimbs ?? []).map((s) => ({ eventDate: localDate_(new Date(s.started_at)) })),
+      events: (weekEntries ?? []).map((e) => ({ id: e.id, eventDate: e.event_date, kind: e.kind, status: e.status })),
+    }),
+    ...template,
+  ]);
+  const days = week.map((date) => ({ date, ...(counts.get(date) ?? { done: 0, planned: 0, missed: 0 }) }));
+  const sessionTitle = (s: { title?: string; methodId: string | null }) =>
+    s.title ?? (() => { const m = METHODS_FOR_PLANS.find((x) => x.id === s.methodId); return m ? methodName(m, locale) : a.fromProgramme; })();
+  const nothingToday = !plannedToday.length && !templateToday.length && !entriesToday.length;
   const count = (n: number, one: string, many: string) => (n === 1 ? one : fmt(many, { n }));
 
   return <div className="space-y-8">
@@ -156,7 +179,7 @@ export default async function HomePage() {
             description={t.home.dayCheckText} emphasis note={j.hub.dayBadge} />}
         <div className="rounded-2xl border border-line bg-surface p-5">
           <h3 className="flex items-center gap-2 text-base font-bold"><PAGE_ICONS.calendar aria-hidden="true" className="size-6 text-accent" />{a.planned}</h3>
-          {plannedToday.length ? <ul className="mt-3 space-y-2">
+          {!nothingToday ? <ul className="mt-3 space-y-2">
             {plannedToday.map((s) => <li key={s.id}>
               <Link href={`/train/sessions/${s.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2 hover:bg-accent-soft">
                 <span className="min-w-0">
@@ -165,6 +188,23 @@ export default async function HomePage() {
                 </span>
                 <span className="shrink-0 whitespace-nowrap text-sm font-bold text-accent">{a.open} <IconNext /></span>
               </Link>
+            </li>)}
+            {plan ? templateToday.map(({ index, session }) => <li key={"t" + index}
+              className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2">
+              <span className="min-w-0">
+                <strong className="line-clamp-2 text-sm">{sessionTitle(session)}</strong>
+                <span className="text-xs text-ink-2">{[a.fromProgramme, session.minutes ? `${session.minutes} min` : null].filter(Boolean).join(" · ")}</span>
+              </span>
+              <PlanDayStartButton locale={locale} planId={plan.id} planSessionIndex={index} phaseIndex={plan.phaseIndex ?? 0} today={today} label={a.start} />
+            </li>) : null}
+            {entriesToday.map((e) => <li key={e.id}
+              className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2">
+              <span className="min-w-0">
+                <strong className="line-clamp-2 text-sm">{e.title}</strong>
+                <span className="text-xs text-ink-2">{[a.fromAgenda, e.start_time?.slice(0, 5), e.duration_minutes ? `${e.duration_minutes} min` : null].filter(Boolean).join(" · ")}</span>
+              </span>
+              {e.kind === "TRAIN" ? <span className="flex shrink-0 items-center gap-2"><CalendarEntrySessionButton locale={locale} entryId={e.id} sessionId={null} /></span>
+                : <Link href={`/calendar?month=${today.slice(0, 7)}`} className="shrink-0 whitespace-nowrap text-sm font-bold text-accent">{a.open} <IconNext /></Link>}
             </li>)}
           </ul> : <p className="mt-2 text-sm text-ink-2">{a.nothingPlanned}</p>}
         </div>
@@ -183,7 +223,8 @@ export default async function HomePage() {
           const isToday = d.date === today;
           const label = formatDate(d.date + "T12:00:00", locale, { weekday: "long", day: "numeric" });
           const detail = [d.planned ? count(d.planned, a.plannedOne, a.plannedMany) : null,
-            d.done ? count(d.done, a.doneOne, a.doneMany) : null].filter(Boolean).join(", ") || a.rest;
+            d.done ? count(d.done, a.doneOne, a.doneMany) : null,
+            d.missed ? count(d.missed, a.missedDayOne, a.missedDayMany) : null].filter(Boolean).join(", ") || a.rest;
           return <li key={d.date}>
             <Link href={`/calendar?month=${d.date.slice(0, 7)}`} aria-current={isToday ? "date" : undefined}
               className={cn("flex min-h-18 flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 transition-colors hover:border-accent",
@@ -192,10 +233,7 @@ export default async function HomePage() {
                 {formatDate(d.date + "T12:00:00", locale, { weekday: "narrow" })}
               </span>
               <span aria-hidden="true" className={cn("leblond-number text-lg", isToday ? "text-accent" : "text-ink")}>{Number(d.date.slice(8))}</span>
-              <span aria-hidden="true" className="flex h-2 items-center gap-1">
-                {d.done ? <span className="size-2 rounded-full bg-accent" /> : null}
-                {d.planned ? <span className="size-2 rounded-full border-2 border-accent" /> : null}
-              </span>
+              <DayDots done={d.done} planned={d.planned} missed={d.missed} />
               <span className="sr-only">{label} : {detail}</span>
             </Link>
           </li>;

@@ -139,7 +139,8 @@ export type ProgrammeAssessment = {
   startDate: string;
   context: AssessmentContext | null;
 };
-export type ProgrammePlan = { id: string; name: string; sessions: PlanSession[] };
+/** `phaseIndex`: for a programme in phases, the phase whose weekly template `sessions` is (0 otherwise). */
+export type ProgrammePlan = { id: string; name: string; sessions: PlanSession[]; phaseIndex?: number };
 export type ScheduledSession = { id: string; title: string; methodId: string | null; date: string; minutes: number | null };
 
 export type NextSession = {
