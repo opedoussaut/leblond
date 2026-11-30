@@ -1,0 +1,17 @@
+# Gitleaks config: the default ruleset, plus one narrow allowlist.
+#
+# The generic-api-key rule flags any `key: "<hyphenated string>"`. Away Training
+# séances use a `key` field holding a public slug (e.g. "recuperation-90"), which is
+# an identifier, not a credential. Only those exact slugs are allowlisted; every
+# other value, file and rule is still scanned.
+title = "LEBLOND gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Away Training séance slugs (lib/training/away/sessions.ts) are identifiers, not secrets"
+regexTarget = "secret"
+regexes = [
+  '''^(hanches-60|haut-du-corps-60|bas-du-corps-60|souplesse-60|mobilite-avancee-90|force-gainage-90|conditionnement-90|recuperation-90)$''',
+]
