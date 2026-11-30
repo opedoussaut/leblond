@@ -260,7 +260,11 @@ export const MAIN_PHASES = ROAD_PHASES;
 
 /* ── Where the climber is in the programme ─────────────────────────────── */
 
-export type SlotStatus = "DONE" | "PLANNED" | "TODO";
+/** DONE, PLANNED (put on the calendar, still ahead), TODO (ahead), MISSED (its day has passed and it was not done). */
+export type SlotStatus = "DONE" | "PLANNED" | "TODO" | "MISSED";
+
+/** A day of the current week: required séances planned that day, and Road to 6A séances done that day (planned or not). */
+export type RoadDay = { day: number; date: string; planned: number; done: number };
 
 export type RoadProgress = {
   /** Today's weekday, 0 = Monday. */
@@ -274,6 +278,13 @@ export type RoadProgress = {
   plannedSoFar: number;
   /** One status per slot of the current week, in slot order. */
   weekStatus: SlotStatus[];
+  /** Séances done this week beyond the planned slots (keys). */
+  extraThisWeek: string[];
+  /** The 7 days of the current week (empty before the start). */
+  days: RoadDay[];
+  /** Required séances of the past weeks and of this week's past days that were not done, newest week first. */
+  missed: Array<{ week: number; keys: string[] }>;
+  missedCount: number;
   /** Hard séances done the day after another hard séance. */
   stackedHardDays: number;
   /** Séances since the start that ended with pain above 2/10. */
@@ -301,15 +312,35 @@ export function roadProgress(input: {
 
   const left = [...doneThisWeek], booked = [...plannedThisWeek];
   const take = (list: string[], key: string) => { const i = list.indexOf(key); if (i < 0) return false; list.splice(i, 1); return true; };
-  const weekStatus: SlotStatus[] = week >= 1
-    ? roadWeekSlots(Math.min(week, ROAD_WEEKS), config).map((s) => (take(left, s.key) ? "DONE" : take(booked, s.key) ? "PLANNED" : "TODO"))
-    : [];
+  const slots = week >= 1 ? roadWeekSlots(Math.min(week, ROAD_WEEKS), config) : [];
+  const weekStatus: SlotStatus[] = slots.map((s) => (take(left, s.key) ? "DONE"
+    : s.day < weekday ? (take(booked, s.key), "MISSED") : take(booked, s.key) ? "PLANNED" : "TODO"));
+  const extraThisWeek = left;
+
+  // Past weeks: each required slot is matched with a séance of the same key done that week (the current configuration).
+  const missed: Array<{ week: number; keys: string[] }> = [];
+  for (let w = Math.min(week, ROAD_HORIZON_WEEKS + 1) - 1; w >= 1; w--) {
+    const doneThere = since.filter((h) => programmeWeek(startsOn, h.date) === w).map((h) => h.key);
+    const keys = roadWeekSlots(Math.min(w, ROAD_WEEKS), config).filter((sl) => !sl.optional && !take(doneThere, sl.key)).map((sl) => sl.key);
+    if (keys.length) missed.push({ week: w, keys });
+  }
+  const missedThisWeek = slots.filter((sl, i) => !sl.optional && weekStatus[i] === "MISSED").map((sl) => sl.key);
+  if (missedThisWeek.length) missed.unshift({ week, keys: missedThisWeek });
+
+  const monday = dayNumber(today) - weekday;
+  const dateOf = (n: number) => new Date(n * DAY + 12 * 3_600_000).toISOString().slice(0, 10);
+  const days: RoadDay[] = week >= 1 ? Array.from({ length: 7 }, (_, d) => ({
+    day: d, date: dateOf(monday + d),
+    planned: slots.filter((sl) => sl.day === d && !sl.optional).length,
+    done: since.filter((h) => dayNumber(h.date) === monday + d).length,
+  })) : [];
 
   const hardDays = new Set(since.filter((h) => ROAD_SESSION_BY_KEY.get(h.key)?.load === "HARD").map((h) => dayNumber(h.date)));
   const stackedHardDays = [...hardDays].filter((n) => hardDays.has(n - 1)).length;
 
   return {
-    weekday, done, doneThisWeek, doneSinceStart: since.length, plannedSoFar, weekStatus, stackedHardDays,
+    weekday, done, doneThisWeek, doneSinceStart: since.length, plannedSoFar, weekStatus, extraThisWeek, days,
+    missed, missedCount: missed.reduce((n, m) => n + m.keys.length, 0), stackedHardDays,
     painfulSessions: since.filter((h) => (h.pain ?? 0) > 2).length,
   };
 }

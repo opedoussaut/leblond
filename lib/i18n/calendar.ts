@@ -15,7 +15,11 @@ export const calendarDictionary = (locale: Locale) => ({
     seeSession:"Voir la séance", methodDetail:"Détail de la méthode", saved:"Date enregistrée.",
     error:"Impossible d’enregistrer. Vérifie les champs.", private:"Ton calendrier est privé.",
     weekdays:["L","M","M","J","V","S","D"], locale:"fr-FR",
-    planNote:"Les séances de programmes ne sont pas ajoutées automatiquement : choisis librement tes dates.",
+    planNote:"Cette semaine, les séances de ton programme suivi apparaissent aussi, prévues ou manquées. Pour les autres semaines, choisis librement tes dates.",
+    missed:"Manquée", programme:"Programme", programmeHint:"Séance de ton programme pour ce jour, pas encore démarrée.",
+    countPlannedOne:"1 séance prévue", countPlannedMany:"{n} séances prévues",
+    countDoneOne:"1 séance faite", countDoneMany:"{n} séances faites",
+    countMissedOne:"1 séance manquée", countMissedMany:"{n} séances manquées", countNone:"rien de noté",
   },
   en: {
     title:"My calendar", subtitle:"Planned training dates and actual logged climbs in one personal calendar.",
@@ -32,6 +36,10 @@ export const calendarDictionary = (locale: Locale) => ({
     seeSession:"Open session", methodDetail:"Method details", saved:"Date saved.",
     error:"Unable to save. Please check the fields.", private:"Your calendar is private.",
     weekdays:["M","T","W","T","F","S","S"], locale:"en-GB",
-    planNote:"Programme templates are not scheduled automatically: choose the dates that work for you.",
+    planNote:"This week, your followed programme's sessions show too, planned or missed. For other weeks, choose the dates that work for you.",
+    missed:"Missed", programme:"Programme", programmeHint:"A session of your programme for this day, not started yet.",
+    countPlannedOne:"1 session planned", countPlannedMany:"{n} sessions planned",
+    countDoneOne:"1 session done", countDoneMany:"{n} sessions done",
+    countMissedOne:"1 session missed", countMissedMany:"{n} sessions missed", countNone:"nothing logged",
   }
 } as const)[locale];

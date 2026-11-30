@@ -364,6 +364,25 @@ describe("Road to 6A progress in the week", () => {
     expect(p.plannedSoFar).toBe(7);
   });
 
+  it("shows missed séances: this week's past days and the past weeks, and extra séances", () => {
+    // Today Thursday 19 Nov (week 3, A: Mon mobility, Wed force, Sat conti). Week 2: only the conti was done.
+    const p = roadProgress({
+      startsOn: "2026-11-02", today: "2026-11-19", config: "A",
+      history: [
+        done("voie-conti-01", "2026-11-14"),
+        done("baseline-6a", "2026-11-07"), done("mobilite-03", "2026-11-02"), done("force-01", "2026-11-04"),
+        done("mobilite-03", "2026-11-16"), done("voie-tech-01", "2026-11-16"),
+      ],
+    });
+    expect(p.weekStatus).toEqual(["DONE", "MISSED", "TODO"]);
+    expect(p.missed).toEqual([{ week: 3, keys: ["force-01"] }, { week: 2, keys: ["mobilite-03", "force-01"] }]);
+    expect(p.missedCount).toBe(3);
+    expect(p.extraThisWeek).toEqual(["voie-tech-01"]);
+    // Monday 16 Nov: one séance planned, two done.
+    expect(p.days[0]).toEqual({ day: 0, date: "2026-11-16", planned: 1, done: 2 });
+    expect(p.days[2]).toMatchObject({ date: "2026-11-18", planned: 1, done: 0 });
+  });
+
   it("counts hard séances on consecutive days and painful séances", () => {
     const p = roadProgress({
       startsOn: "2026-11-02", today: "2026-11-18", config: "A",

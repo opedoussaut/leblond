@@ -6,6 +6,7 @@ import { PAGE_ICONS } from "@/components/layout/nav-icons";
 import { linkClass } from "@/components/ui/button";
 import { IconNext } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
+import { DayDots } from "@/components/calendar/day-dots";
 import { RoadGoalActions, RoadStartButton, RoadStartForm } from "@/components/training/road-to-6a";
 import { requireViewer } from "@/lib/auth/viewer";
 import { listGymsWithFavourites } from "@/lib/data/gyms";
@@ -73,6 +74,7 @@ export default async function RoadToSixAPage() {
     : view.week <= ROAD_WEEKS ? fmt(d.week, { n: view.week }) : fmt(d.weekBeyond, { n: view.week });
   const slots = view.week >= 1 ? roadPhaseAt(Math.min(view.week, ROAD_WEEKS)).phase[config] : [];
   const levelOf = (key: string, phaseLevel: 1 | 2 | 3) => levelFor(key, phaseLevel, progress.done).level;
+  const sameDay = (day: number) => slots.filter((sl) => sl.day === day).length;
   const phaseLevel = view.week >= 1 ? roadPhaseAt(Math.min(view.week, ROAD_WEEKS)).phase.level : 1;
 
   return <div className="space-y-8">
@@ -129,6 +131,19 @@ export default async function RoadToSixAPage() {
 
     {slots.length ? <section aria-labelledby="road-week" className="space-y-3">
       <h2 id="road-week" className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-3"><HeadingMark />{d.thisWeek}</h2>
+      {progress.days.length ? <ol className="grid grid-cols-7 gap-1.5">
+        {progress.days.map((day) => {
+          const missedDay = slots.filter((sl, i) => sl.day === day.day && !sl.optional && progress.weekStatus[i] === "MISSED").length;
+          const planned = Math.max(0, day.planned - day.done - missedDay);
+          return <li key={day.date} aria-current={day.date === today ? "date" : undefined}
+            className={cn("flex min-h-14 flex-col items-center justify-center rounded-xl border px-1 py-2",
+              day.date === today ? "border-accent bg-accent-soft" : "border-line bg-surface")}>
+            <span aria-hidden="true" className="text-xs font-semibold uppercase text-ink-3">{d.dayNames[day.day].slice(0, 3)}</span>
+            <DayDots done={day.done} planned={planned} missed={missedDay} />
+            <span className="sr-only">{fmt(d.daySummary, { day: d.dayNames[day.day], planned: day.planned, done: day.done, missed: missedDay })}</span>
+          </li>;
+        })}
+      </ol> : null}
       <ul className="leblond-premium-surface divide-y divide-line overflow-hidden">
         {slots.map((slot, i) => {
           const s = ROAD_SESSION_BY_KEY.get(slot.key)!;
@@ -137,14 +152,30 @@ export default async function RoadToSixAPage() {
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{s.code} · {s.title[locale]}</span>
               <span className="block text-xs text-ink-3">{d.dayNames[slot.day]} · {d.categories[s.category]} · {d.places[s.place]}
-                {slot.optional ? ` · ${d.optional}` : ""}</span>
+                {slot.optional ? ` · ${d.optional}` : ""}
+                {sameDay(slot.day) > 1 ? ` · ${fmt(d.severalToday, { n: sameDay(slot.day) })}` : ""}</span>
+              {done === "MISSED" && !slot.optional ? <span className="block text-xs text-ink-2">{d.catchUp}</span> : null}
             </span>
             {done === "DONE" ? <span className="text-xs font-bold text-ok">{d.done}</span>
               : <>{done === "PLANNED" ? <span className="text-xs font-semibold text-ink-3">{d.planned}</span> : null}
+                {done === "MISSED" && !slot.optional ? <span className="rounded-full bg-warn/12 px-2 py-0.5 text-xs font-bold text-warn">{d.missed}</span> : null}
                 <RoadStartButton locale={locale} roadKey={slot.key} level={levelOf(slot.key, slot.level)} today={today} size="sm" /></>}
           </li>;
         })}
       </ul>
+      {progress.extraThisWeek.length ? <p className="text-sm text-ink-2"><strong className="text-ink">{d.extraTitle} :</strong>{" "}
+        {progress.extraThisWeek.map((k) => ROAD_SESSION_BY_KEY.get(k)?.title[locale] ?? k).join(", ")}</p> : null}
+    </section> : null}
+
+    {progress.missedCount ? <section aria-labelledby="road-missed" className="space-y-3">
+      <h2 id="road-missed" className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-3"><HeadingMark />{d.missedTitle} · {progress.missedCount}</h2>
+      <div className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm">
+        <p className="text-ink-2">{d.missedIntro}</p>
+        <ul className="mt-2 space-y-1">
+          {progress.missed.map((m) => <li key={m.week}><strong className="text-ink">{fmt(d.missedWeek, { n: m.week })} :</strong>{" "}
+            {m.keys.map((k) => { const r = ROAD_SESSION_BY_KEY.get(k); return r ? `${r.code} · ${r.title[locale]}` : k; }).join(", ")}</li>)}
+        </ul>
+      </div>
     </section> : null}
 
     <RoadGoalActions locale={locale} id={milestone.id} config={config} today={today}
