@@ -1,11 +1,19 @@
 import "server-only";
 import type { ServerSupabase } from "@/lib/supabase/server";
-import type { Milestone, RouteAttempt, StopReason } from "@/lib/analytics/road-to-6a";
+import {
+  milestoneView, nextSession, rankLimiters, roadProgress, weeklyPoints,
+  type Milestone, type MilestoneView, type RouteAttempt, type StopReason,
+} from "@/lib/analytics/road-to-6a";
+import { roadConfigOf, type RoadConfig } from "@/lib/training/road-to-6a/programme";
 import { climbStrain, strainOf } from "@/lib/training/away";
 import { ROAD_KEY_PREFIX, ROAD_SESSION_BY_KEY, roadSessionOf, type RecentDay, type RoadDone } from "@/lib/training/road-to-6a";
 import { PLAN_COLUMNS, planFromRow, type TrainingPlanInput } from "@/lib/training/plans";
 import { localDate_ } from "@/lib/training/sessions";
 import { utcToZoned } from "@/lib/time";
+import { ratioSeries, sessionLoads, zoneRatio } from "@/lib/analytics/training-load";
+import { loadClimbSessionsForLoad } from "@/lib/data/training-load";
+import { listTrainingSessions } from "@/lib/data/training-sessions";
+import { HIP_METHOD_ID } from "@/lib/training/hip-mobility/content";
 
 /** Finger-heavy Atlas methods: a hard training séance with one of them is a hard finger day. */
 const FINGER_METHODS = new Set(["max-hangs", "repeaters", "four-by-four", "campus", "limit-bouldering", "hangboard", "training-board"]);
@@ -118,3 +126,64 @@ export async function loadFollowedPlanId(supabase: ServerSupabase): Promise<stri
   const { data } = await supabase.from("training_plans").select("id").not("followed_since", "is", null).limit(1).maybeSingle();
   return data?.id ?? null;
 }
+
+/**
+ * Today's acute:chronic ratio (fingers and upper body, else everything) from the
+ * last 8 weeks of climbing and training sessions, for the recovery rule. A
+ * lighter read than Progrès: no near-limit weighting and no hip-programme
+ * records, so it can only read a little lower. Null before 28 days of history.
+ */
+export async function loadLoadRatio(supabase: ServerSupabase, today: string): Promise<number | null> {
+  const since = new Date(Date.parse(today + "T00:00:00Z") - 56 * 86_400_000).toISOString().slice(0, 10);
+  const [climbs, training] = await Promise.all([loadClimbSessionsForLoad(supabase, since), listTrainingSessions(supabase, 200).then((l) => l ?? [])]);
+  const loads = sessionLoads(
+    climbs.map((c) => ({ ...c, attempts: 0, nearLimit: 0 })),
+    training.filter((s) => s.methodId !== HIP_METHOD_ID).map((s) => ({
+      id: s.id, date: s.scheduledDate ?? (s.completedAt ?? s.createdAt).slice(0, 10), completed: s.status === "COMPLETED",
+      actualMinutes: s.actualMinutes, plannedMinutes: s.plannedMinutes, rpe: s.rpe, pain: s.pain,
+      mobility: s.methodId === "mobility", climbingSessionId: s.climbingSessionId,
+    })),
+    [],
+  );
+  return zoneRatio(ratioSeries(loads, today).at(-1)).ratio;
+}
+
+/** The goal card of Aujourd'hui and Progrès: the goal and its computed view, or null without a goal. */
+export async function loadRoadSummary(supabase: ServerSupabase, today: string): Promise<{ milestone: Milestone; view: MilestoneView } | null> {
+  const milestone = await loadMilestone(supabase);
+  if (!milestone) return null;
+  const [history, attempts] = await Promise.all([loadRoadHistory(supabase), loadRouteAttempts(supabase, milestone.startsOn)]);
+  const done = history.filter((h) => !h.scheduled && h.date >= milestone.startsOn).length;
+  return { milestone, view: milestoneView(milestone, attempts, today, done) };
+}
+
+/**
+ * Everything computed about the current goal, for the Road to 6A page and
+ * Patrick: the plan's configuration, the goal's view, where the climber is in
+ * the week, the next séance and the ranked limiters. Null without a goal.
+ */
+export async function loadRoadState(supabase: ServerSupabase, today: string) {
+  const milestone = await loadMilestone(supabase);
+  if (!milestone) return null;
+  const [plan, history, attempts, limiters, loadRatio] = await Promise.all([
+    loadPlan(supabase, milestone.planId),
+    loadRoadHistory(supabase),
+    loadRouteAttempts(supabase, milestone.startsOn),
+    loadLimitersSince(supabase, milestone.startsOn),
+    loadLoadRatio(supabase, today),
+  ]);
+  const recent = await loadRecentDays(supabase, today, history);
+  const config: RoadConfig = (plan && roadConfigOf(plan)) ?? "A";
+  const progress = roadProgress({ startsOn: milestone.startsOn, today, config, history });
+  const view = milestoneView(milestone, attempts, today, progress.doneSinceStart);
+  const next = view.week >= 1 && view.status !== "ACHIEVED"
+    ? nextSession({ config, week: view.week, weekday: progress.weekday, doneThisWeek: progress.doneThisWeek, history: progress.done, recent, today, loadRatio })
+    : null;
+  const limiterRanking = rankLimiters({
+    attempts, sessionLimiters: limiters, planned: progress.plannedSoFar, done: progress.doneSinceStart,
+    stackedHardDays: progress.stackedHardDays, painfulSessions: progress.painfulSessions,
+  });
+  return { milestone, config, attempts, progress, view, next, limiters: limiterRanking, points: weeklyPoints(milestone, attempts, today) };
+}
+
+export type RoadState = NonNullable<Awaited<ReturnType<typeof loadRoadState>>>;

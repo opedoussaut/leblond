@@ -1,9 +1,9 @@
-import { completesProject, routeGradeIndex, type RouteResult, type RouteStyle } from "@/lib/climbing/routes";
+import { completesProject, routeGradeIndex, type RouteResult, type RouteStyle, type StopReason } from "@/lib/climbing/routes";
 import {
   levelFor, roadRecovery, swapFor, ROAD_SESSION_BY_KEY,
   type Level, type RecentDay, type RoadDone, type RoadRecovery,
 } from "@/lib/training/road-to-6a";
-import { roadPhaseAt, roadWeekSlots, ROAD_PHASES, ROAD_WEEKS, type RoadConfig } from "@/lib/training/road-to-6a/programme";
+import { roadPhaseAt, roadWeekSlots, ROAD_HORIZON_WEEKS, ROAD_PHASES, ROAD_WEEKS, type RoadConfig } from "@/lib/training/road-to-6a/programme";
 
 /**
  * Road to 6A — pure analytics (no I/O): the goal's status computed from the
@@ -16,8 +16,7 @@ import { roadPhaseAt, roadWeekSlots, ROAD_PHASES, ROAD_WEEKS, type RoadConfig } 
  * French route grades only; a grade is never converted from another scale.
  */
 
-export type StopReason = "PUMP" | "FINGERS_OPENING" | "TECHNIQUE" | "FEAR" | "PAIN" | "BREATH" | "OTHER";
-export const STOP_REASONS: readonly StopReason[] = ["PUMP", "FINGERS_OPENING", "TECHNIQUE", "FEAR", "PAIN", "BREATH", "OTHER"];
+export { STOP_REASONS, type StopReason } from "@/lib/climbing/routes";
 
 /** One logged route line, as these rules read it. */
 export type RouteAttempt = {
@@ -258,3 +257,59 @@ export const LIMITER_SESSION: Record<Limiter, string> = {
 
 /** Number of main-programme weeks, for the 12-week view. */
 export const MAIN_PHASES = ROAD_PHASES;
+
+/* ── Where the climber is in the programme ─────────────────────────────── */
+
+export type SlotStatus = "DONE" | "PLANNED" | "TODO";
+
+export type RoadProgress = {
+  /** Today's weekday, 0 = Monday. */
+  weekday: number;
+  /** Séances done (completed or interrupted), newest first: the level rule reads them. */
+  done: RoadDone[];
+  /** Keys done in the current programme week. */
+  doneThisWeek: string[];
+  doneSinceStart: number;
+  /** Required séances planned from the start up to yesterday. */
+  plannedSoFar: number;
+  /** One status per slot of the current week, in slot order. */
+  weekStatus: SlotStatus[];
+  /** Hard séances done the day after another hard séance. */
+  stackedHardDays: number;
+  /** Séances since the start that ended with pain above 2/10. */
+  painfulSessions: number;
+};
+
+/** The current week's slots done or planned, and the counts the limiter rule reads. */
+export function roadProgress(input: {
+  startsOn: string; today: string; config: RoadConfig;
+  history: ReadonlyArray<RoadDone & { scheduled: boolean }>;
+}): RoadProgress {
+  const { startsOn, today, config } = input;
+  const weekday = (new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7;
+  const done: RoadDone[] = input.history.filter((h) => !h.scheduled)
+    .map((h) => ({ key: h.key, level: h.level, date: h.date, rpe: h.rpe, pain: h.pain, status: h.status }));
+  const since = done.filter((h) => h.date >= startsOn);
+  const week = programmeWeek(startsOn, today);
+  const doneThisWeek = week >= 1 ? since.filter((h) => programmeWeek(startsOn, h.date) === week).map((h) => h.key) : [];
+  const plannedThisWeek = week >= 1 ? input.history.filter((h) => h.scheduled && programmeWeek(startsOn, h.date) === week).map((h) => h.key) : [];
+
+  let plannedSoFar = 0;
+  for (let w = 1; w <= Math.min(week, ROAD_HORIZON_WEEKS); w++) {
+    for (const s of roadWeekSlots(Math.min(w, ROAD_WEEKS), config)) if (!s.optional && (w < week || s.day < weekday)) plannedSoFar++;
+  }
+
+  const left = [...doneThisWeek], booked = [...plannedThisWeek];
+  const take = (list: string[], key: string) => { const i = list.indexOf(key); if (i < 0) return false; list.splice(i, 1); return true; };
+  const weekStatus: SlotStatus[] = week >= 1
+    ? roadWeekSlots(Math.min(week, ROAD_WEEKS), config).map((s) => (take(left, s.key) ? "DONE" : take(booked, s.key) ? "PLANNED" : "TODO"))
+    : [];
+
+  const hardDays = new Set(since.filter((h) => ROAD_SESSION_BY_KEY.get(h.key)?.load === "HARD").map((h) => dayNumber(h.date)));
+  const stackedHardDays = [...hardDays].filter((n) => hardDays.has(n - 1)).length;
+
+  return {
+    weekday, done, doneThisWeek, doneSinceStart: since.length, plannedSoFar, weekStatus, stackedHardDays,
+    painfulSessions: since.filter((h) => (h.pain ?? 0) > 2).length,
+  };
+}

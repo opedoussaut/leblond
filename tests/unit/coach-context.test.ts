@@ -198,3 +198,47 @@ describe("Patrick training-load context", () => {
     expect(serializeContext(ctx).length).toBeLessThan(CONTEXT_CHAR_BUDGET + 50);
   });
 });
+
+describe("Patrick Road to 6A context", () => {
+  const data = dataset();
+  const target = { grade: "7A", system: "FONT" as const };
+  const milestone = {
+    id: "m1", name: "Road to 6A", grade: "6a", style: "AUTOBELAY" as const, primaryGymId: "g1", secondaryGymId: null, planId: null,
+    startsOn: "2026-11-02", targetOn: "2027-01-25", horizonOn: "2027-04-19", status: "ACTIVE" as const,
+  };
+  const attempts = ["5c", "6a", "6a", "6a"].map((grade, i) => ({
+    date: `2026-11-2${i}`, gymId: "g1", grade, style: "AUTOBELAY" as const, result: "ATTEMPT" as const,
+    pump: 7, reachedPct: 60 + i * 5, stopReason: "PUMP" as const, moves: null,
+  }));
+  const base = {
+    climber: { name: "Alex", language: "fr" as const, target },
+    snapshot30: computeSnapshot(data, target, NOW, 30), snapshot90: computeSnapshot(data, target, NOW, 90),
+    recentSessions: [], activeProjects: [], now: NOW,
+  };
+  const road = {
+    milestone, config: "A" as const, attempts,
+    view: { status: "IN_PROGRESS" as const, week: 5, phaseIndex: 2, achieved: null, achievedSecondary: null, bestClean: null,
+      bestReach: { pct: 75, date: "2026-11-23" }, lastSignificant: attempts[3], daysToTarget: 56, pastTarget: false, pastHorizon: false },
+    next: { key: "resi-02", level: 2 as const, held: false, day: 2, swappedFrom: null, recovery: null },
+    limiters: [{ factor: "RESI" as const, score: 6, evidence: { pumpStopsMid: 3 } }],
+    progress: { stackedHardDays: 0, doneSinceStart: 10, plannedSoFar: 12 },
+  };
+
+  it("is absent without a goal, with no definition either", () => {
+    const ctx = buildCoachContext(base);
+    expect(ctx.roadTo6a).toBeNull();
+    expect(ctx.definitions).not.toHaveProperty("roadTo6a");
+  });
+
+  it("gives the goal, the phase, the next séance, the last 3 lines and the limiter, all computed", () => {
+    const ctx = buildCoachContext({ ...base, roadTo6a: road });
+    expect(ctx.roadTo6a).toMatchObject({
+      status: "IN_PROGRESS", config: "A", week: 5, phase: { name: "Résistance" },
+      next: { level: 2, held: false, swappedFrom: null }, limiter: { factor: "RESI", evidence: { pumpStopsMid: 3 } }, stackedHard: false,
+    });
+    expect(ctx.roadTo6a?.lastAttempts).toHaveLength(3);
+    expect(ctx.roadTo6a?.next?.title).toBeTruthy();
+    expect(ctx.definitions.roadTo6a).toMatch(/never set by hand/);
+    expect(serializeContext(ctx).length).toBeLessThan(CONTEXT_CHAR_BUDGET + 50);
+  });
+});

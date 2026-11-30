@@ -23,6 +23,10 @@ import { summarizePerformance, type MobilitySessionRecord, type SessionPlan } fr
 import type { DayOutcome, ProgrammeView } from "@/lib/training/programme";
 import type { TrainingLoadReport } from "@/lib/analytics/training-load";
 import { hoursStatus, nextWeek } from "@/lib/analytics/weekly-load";
+import type { RoadState } from "@/lib/data/road-to-6a";
+import { LIMITER_SESSION } from "@/lib/analytics/road-to-6a";
+import { ROAD_SESSION_BY_KEY } from "@/lib/training/road-to-6a";
+import { ROAD_WEEKS, roadPhaseAt } from "@/lib/training/road-to-6a/programme";
 import { AWAY_SESSIONS, AWAY_SESSION_BY_KEY, type AwaySuggestion, type RecoveryAdvice } from "@/lib/training/away";
 
 /**
@@ -245,6 +249,42 @@ function awayContext(input: CoachAwayInput | null | undefined, language: "fr" | 
   };
 }
 
+/** Road to 6A, as computed by lib/data/road-to-6a (loadRoadState): Patrick reads it, never computes it. */
+export type CoachRoadInput = Pick<RoadState, "milestone" | "config" | "view" | "next" | "limiters" | "attempts"> & {
+  progress: Pick<RoadState["progress"], "stackedHardDays" | "doneSinceStart" | "plannedSoFar">;
+};
+
+export const ROAD_NOTE =
+  "Road to 6A: an intermediate goal under the climber's long-term route goal: a French 6a on AUTOBELAY with no fall and no rest at the main gym, in 12 weeks (target) and 24 at most (horizon). status is computed by LEBLOND from the route log (ACHIEVED is never set by hand; a second gym's success is reported apart). config A = one climbing séance a week (the start), B = two. Phases: Départ (week 1, reference assessment), Reconstruction 2–4, Résistance 5–7, lighter week 8, Transfert 9–11, Attempts 12. next is LEBLOND's next séance: level 1–3 rises only after two tolerated séances (held = waiting); swappedFrom/recovery = a hard séance replaced after a hard day or a high load ratio. pump 0–10 and reachedPct are self-reported estimates. limiter is a hypothesis from the climber's notes with its evidence counts, not a diagnosis; null means too few observations. Auto-belay: complete laps only, check the carabiner and strap before each lap.";
+
+/** Road to 6A in the climber's language, bounded: the goal, the week, the next séance, the last 3 lines and the top limiter. */
+function roadContext(input: CoachRoadInput | null | undefined, language: "fr" | "en") {
+  if (!input) return null;
+  const { milestone: m, view: v, next } = input;
+  const s = next ? ROAD_SESSION_BY_KEY.get(next.key) : null;
+  const phase = v.week >= 1 && v.week <= ROAD_WEEKS ? roadPhaseAt(v.week).phase : null;
+  const top = input.limiters[0] ?? null;
+  return {
+    goal: { grade: m.grade, style: m.style, startsOn: m.startsOn, targetOn: m.targetOn, horizonOn: m.horizonOn },
+    status: v.status, config: input.config, week: v.week,
+    phase: phase ? { name: phase.name[language], objective: phase.objective[language] } : null,
+    daysToTarget: v.daysToTarget, pastTarget: v.pastTarget, pastHorizon: v.pastHorizon,
+    achieved: v.achieved ? { date: v.achieved.date } : null,
+    achievedSecondGym: v.achievedSecondary ? { date: v.achievedSecondary.date } : null,
+    next: next && s ? {
+      title: s.title[language], level: next.level, held: next.held, day: next.day, why: s.why[language],
+      swappedFrom: next.swappedFrom ? ROAD_SESSION_BY_KEY.get(next.swappedFrom)?.title[language] ?? null : null, recovery: next.recovery,
+    } : null,
+    lastAttempts: input.attempts.slice(-3).map((a) => ({
+      date: a.date, grade: a.grade, style: a.style, result: a.result, pump: a.pump, reachedPct: a.reachedPct, stopReason: a.stopReason,
+    })),
+    bestReach: v.bestReach, bestClean: v.bestClean ? { grade: v.bestClean.grade, date: v.bestClean.date } : null,
+    limiter: top ? { factor: top.factor, evidence: top.evidence, session: ROAD_SESSION_BY_KEY.get(LIMITER_SESSION[top.factor])?.title[language] ?? null } : null,
+    stackedHard: input.progress.stackedHardDays > 0,
+    sessionsDone: input.progress.doneSinceStart, sessionsPlanned: input.progress.plannedSoFar,
+  };
+}
+
 export interface CoachMobilityInput {
   enrollment: { startedOn: string; workingLevel: number; sessionLength: "SHORT" | "STANDARD"; sessionsPerWeek: number; status: "ACTIVE" | "PAUSED" } | null;
   assessments: readonly AssessmentPoint[];
@@ -369,6 +409,7 @@ export interface CoachContextInput {
   training?: CoachTrainingInput | null;
   mobility?: CoachMobilityInput | null;
   away?: CoachAwayInput | null;
+  roadTo6a?: CoachRoadInput | null;
   /** Training load, already computed by lib/analytics/training-load (Patrick reads it, never computes it). */
   trainingLoad?: TrainingLoadReport | null;
   now: Date;
@@ -532,6 +573,7 @@ export function buildCoachContext(input: CoachContextInput) {
       dailyCheck: "Daily check-in (self-reported): sleep 1 = poor … 3 = good; fatigue 1 = fresh … 3 = very tired; soreness 0 = none … 2 = marked. outcome is what LEBLOND recommended for that day: AS_PLANNED, REDUCED, TECHNIQUE, MOBILITY or REST.",
       ...(input.trainingLoad?.model.length ? { trainingLoad: TRAINING_LOAD_NOTE } : {}),
       ...(input.away ? { away: AWAY_NOTE } : {}),
+      ...(input.roadTo6a ? { roadTo6a: ROAD_NOTE } : {}),
     },
     last30Days: period(s30),
     last90Days: period(s90),
@@ -629,6 +671,7 @@ export function buildCoachContext(input: CoachContextInput) {
     training: trainingContext(input.training),
     mobility: mobilityContext(input.mobility),
     away: awayContext(input.away, input.climber.language),
+    roadTo6a: roadContext(input.roadTo6a, input.climber.language),
     trainingLoad: trainingLoadContext(input.trainingLoad),
   };
   return enforceBudget(ctx);

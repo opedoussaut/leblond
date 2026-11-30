@@ -11,7 +11,7 @@ import {
 } from "@/lib/training/road-to-6a";
 import { ROAD_PHASES, ROAD_PROGRAMME_IDS, ROAD_WEEKS, roadPhaseAt, roadWeekSlots } from "@/lib/training/road-to-6a/programme";
 import {
-  milestoneView, nextSession, programmeWeek, rankLimiters, validates, weeklyPoints, LIMITER_SESSION, LIMITERS,
+  milestoneView, nextSession, programmeWeek, rankLimiters, roadProgress, validates, weeklyPoints, LIMITER_SESSION, LIMITERS,
   type Milestone, type RouteAttempt,
 } from "@/lib/analytics/road-to-6a";
 
@@ -343,5 +343,40 @@ describe("Road to 6A limiting factor", () => {
 
   it("maps every limit to a séance for the complementary weeks", () => {
     for (const l of LIMITERS) expect(ROAD_SESSION_BY_KEY.has(LIMITER_SESSION[l])).toBe(true);
+  });
+});
+
+describe("Road to 6A progress in the week", () => {
+  const done = (key: string, date: string, extra: Partial<RoadDone> = {}) =>
+    ({ key, level: 1 as const, date, rpe: 5, pain: 0, status: "COMPLETED" as const, scheduled: false, ...extra });
+
+  it("marks the week's slots done or planned, in slot order, and counts what was planned so far", () => {
+    // Starts Monday 2 Nov; today Wednesday 18 Nov = week 3 (Reconstruction, A: Mon mobility, Wed force, Sat conti).
+    const p = roadProgress({
+      startsOn: "2026-11-02", today: "2026-11-18", config: "A",
+      history: [done("mobilite-03", "2026-11-16"), { ...done("voie-conti-01", "2026-11-21"), scheduled: true }, done("baseline-6a", "2026-11-07")],
+    });
+    expect(p.weekday).toBe(2);
+    expect(p.weekStatus).toEqual(["DONE", "TODO", "PLANNED"]);
+    expect(p.doneThisWeek).toEqual(["mobilite-03"]);
+    expect(p.doneSinceStart).toBe(2);
+    // Weeks 1 and 2: 3 slots each; week 3: Monday only (before Wednesday).
+    expect(p.plannedSoFar).toBe(7);
+  });
+
+  it("counts hard séances on consecutive days and painful séances", () => {
+    const p = roadProgress({
+      startsOn: "2026-11-02", today: "2026-11-18", config: "A",
+      history: [done("force-01", "2026-11-10"), done("voie-resi-01", "2026-11-11", { pain: 4 }), done("mobilite-03", "2026-11-12")],
+    });
+    expect(p.stackedHardDays).toBe(1);
+    expect(p.painfulSessions).toBe(1);
+  });
+
+  it("ignores séances from before the start and has no week before it", () => {
+    const p = roadProgress({ startsOn: "2026-12-07", today: "2026-12-01", config: "B", history: [done("force-01", "2026-11-30")] });
+    expect(p.weekStatus).toEqual([]);
+    expect(p.doneSinceStart).toBe(0);
+    expect(p.plannedSoFar).toBe(0);
   });
 });
