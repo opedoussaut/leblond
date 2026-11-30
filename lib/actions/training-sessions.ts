@@ -19,6 +19,9 @@ import { mobilityExerciseRows, sessionTitle } from "@/lib/training/hip-mobility/
 import { scheduleMobilitySchema } from "@/lib/training/sessions";
 import { zonedToUtc } from "@/lib/time";
 import { REBUILD_METHOD_ID } from "@/lib/training/mobility-rebuild/engine";
+import { AWAY_SESSION_BY_KEY, awayExerciseRows, awayTitle } from "@/lib/training/away";
+import { loadHipStage } from "@/lib/data/away";
+import { ROAD_SESSION_BY_KEY, equipmentOf, parsePlanSessionRef, roadExerciseRows, roadTitle, type Level } from "@/lib/training/road-to-6a";
 
 /** A Mobility Rebuild séance only starts after a symptom check that allowed it, in the last 12 hours. */
 async function rebuildCheckAllows(viewer: Viewer, sessionId: string): Promise<boolean> {
@@ -65,7 +68,8 @@ type NewSession = {
   planId?: string | null; planSessionIndex?: number | null; calendarEntryId?: string | null;
   date: string | null; time: string | null; minutes: number | null; startNow: boolean;
   /** Exercises of their own (coach sessions); otherwise the Atlas template of `methodId`. */
-  exercises?: ReturnType<typeof coachExerciseRows> | ReturnType<typeof mobilityExerciseRows>;
+  exercises?: ReturnType<typeof coachExerciseRows> | ReturnType<typeof mobilityExerciseRows> | ReturnType<typeof awayExerciseRows>
+    | ReturnType<typeof roadExerciseRows>;
   /** Hip-mobility options: session length and accepted increases. */
   mobility?: { length?: SessionLength; accept?: readonly string[] };
 };
@@ -78,6 +82,13 @@ async function mobilityRows(viewer: Viewer, options: NewSession["mobility"]) {
   const locale = viewer.profile.preferred_language === "en" ? "en" : "fr";
   const plan = currentPlan(await loadMobility(viewer.supabase), options?.length, options?.accept);
   return { plan, rows: mobilityExerciseRows(plan, locale) };
+}
+
+/** The exercise rows of a Road to 6A séance for this climber: their language, home equipment and hip test. */
+async function roadRows(viewer: Viewer, key: string, level: Level) {
+  const s = ROAD_SESSION_BY_KEY.get(key)!;
+  const locale = viewer.profile.preferred_language === "en" ? "en" : "fr";
+  return roadExerciseRows(s, level, { locale, hipStage: await loadHipStage(viewer.supabase), equipment: equipmentOf(viewer.profile.home_equipment) });
 }
 
 /** Creates a session and its exercise snapshot atomically (compensating delete on failure). */
@@ -154,17 +165,40 @@ export async function createTrainingSession(input: unknown): Promise<Result<{ id
       title: sessionTitle(plan, fr ? "fr" : "en"), objective: "", methodId: HIP_METHOD_ID,
       date: v.date, time: v.time, minutes: plan.minutes, startNow: v.startNow, exercises: rows,
     });
+  } else if (v.source === "road6a") {
+    const road = ROAD_SESSION_BY_KEY.get(v.roadKey);
+    if (!road) return { ok: false, error: "not_found" };
+    const locale = fr ? "fr" : "en";
+    const level = v.level as Level;
+    const exercises = await roadRows(viewer, road.key, level);
+    result = await insertSession(viewer, {
+      title: roadTitle(road, locale), objective: road.summary[locale], methodId: road.method,
+      date: v.date, time: v.time, minutes: exercises.reduce((sum, e) => sum + (e.instructions.minutes ?? 0), 0), startNow: v.startNow,
+      exercises,
+    });
+  } else if (v.source === "away") {
+    const away = AWAY_SESSION_BY_KEY.get(v.awayKey);
+    if (!away) return { ok: false, error: "not_found" };
+    const locale = fr ? "fr" : "en";
+    result = await insertSession(viewer, {
+      title: awayTitle(away, locale), objective: away.summary[locale], methodId: away.method,
+      date: v.date, time: v.time, minutes: away.minutes, startNow: v.startNow,
+      exercises: awayExerciseRows(away, { locale, hipStage: await loadHipStage(viewer.supabase) }),
+    });
   } else if (v.source === "plan") {
     const { data: plan } = await viewer.supabase.from("training_plans").select(PLAN_COLUMNS)
       .eq("id", v.planId).maybeSingle();
     const parsedPlan = plan ? planFromRow(plan) : null;
     const ps = parsedPlan ? phasesOf(parsedPlan)[v.phaseIndex ?? 0]?.sessions[v.planSessionIndex] : undefined;
     if (!plan || !ps) return { ok: false, error: "not_found" };
+    const ref = parsePlanSessionRef(ps.sessionRef);
     result = await insertSession(viewer, {
       title: (ps.title ?? methodTitle(ps.methodId) ?? "Training") + " · " + plan.name,
       objective: [plan.goal, ps.notes].filter(Boolean).join(" — "), methodId: ps.methodId,
       planId: plan.id, planSessionIndex: v.planSessionIndex,
       date: v.date, time: v.time, minutes: ps.minutes, startNow: v.startNow,
+      // A programme session that names a LEBLOND séance starts that séance, not the Atlas template.
+      ...(ref ? { exercises: await roadRows(viewer, ref.key, ref.level) } : {}),
     });
   } else {
     const { data: existing } = await viewer.supabase.from("training_sessions").select("id,status")
@@ -207,10 +241,12 @@ export async function schedulePlanWeek(planId: string, monday: string, phaseInde
   let created = 0;
   for (const [index, ps] of sessions.entries()) {
     if (taken.has(index + "@" + dates[index])) continue;
+    const ref = parsePlanSessionRef(ps.sessionRef);
     const r = await insertSession(viewer, {
       title: (ps.title ?? methodTitle(ps.methodId) ?? "Training") + " · " + plan.name,
       objective: [plan.goal, ps.notes].filter(Boolean).join(" — "), methodId: ps.methodId,
       planId, planSessionIndex: index, date: dates[index], time: null, minutes: ps.minutes, startNow: false,
+      ...(ref ? { exercises: await roadRows(viewer, ref.key, ref.level) } : {}),
     });
     if (!r.ok) return { ok: false, error: r.error };
     created++;

@@ -51,6 +51,8 @@ export const fr = {
     calendar: "Agenda",
     projects: "Projets",
     myProgrammes: "Mes programmes",
+    roadTo6a: "Road to 6A",
+    away: "En déplacement",
     library: "Bibliothèque",
     rivalDuel: "Duel",
     rivalSettings: "Réglages du rival",
@@ -639,6 +641,7 @@ export const fr = {
       rival: "Comment battre mon rival cette semaine ?",
       fatigue: "Suis-je en forme pour forcer ?",
       mobility: "Où en est ma mobilité ?",
+      away: "Quelle séance faire en déplacement ?",
     },
   },
   profile: {

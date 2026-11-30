@@ -11,8 +11,9 @@ import { isColourSystem } from "@/lib/grading/conversions";
 import type { ActionResult } from "@/lib/validation/common";
 
 export type RouteAscentRow = Pick<Tables<"route_ascents">,
-  "id" | "session_id" | "client_id" | "route_name" | "grade" | "style" | "result" | "falls" | "wall_angle" | "created_at" | "route_project_id" | "native_grade" | "native_grade_system" | "tries" | "notes">;
-const COLUMNS = "id,session_id,client_id,route_name,grade,style,result,falls,wall_angle,created_at,route_project_id,native_grade,native_grade_system,tries,notes";
+  "id" | "session_id" | "client_id" | "route_name" | "grade" | "style" | "result" | "falls" | "wall_angle" | "created_at" | "route_project_id" | "native_grade" | "native_grade_system" | "tries" | "notes"
+  | "pump" | "reached_pct" | "stop_reason" | "moves">;
+const COLUMNS = "id,session_id,client_id,route_name,grade,style,result,falls,wall_angle,created_at,route_project_id,native_grade,native_grade_system,tries,notes,pump,reached_pct,stop_reason,moves";
 
 export type RouteLogResult = { rows: RouteAscentRow[]; projectSent: boolean; project: { id: string; route_name: string } | null };
 
@@ -105,6 +106,8 @@ export async function logRouteAscent(input: unknown): Promise<ActionResult<Route
     user_id: viewer.userId, session_id: v.sessionId, client_id: clientId, route_name: name || null,
     grade: v.grade, style: v.style, result: v.result, falls: v.result === "ATTEMPT" || v.result === "TOP_WITH_REST" ? v.falls : 0,
     wall_angle: v.wallAngle, route_project_id: project?.id ?? null, tries: v.tries, notes: v.notes,
+    pump: v.pump ?? null, reached_pct: isClean(v.result) ? null : v.reachedPct ?? null,
+    stop_reason: isClean(v.result) ? null : v.stopReason ?? null, moves: v.moves ?? null,
     native_grade: nativeGrade, native_grade_system: nativeGrade ? gymSystem : null,
     ...(createdAt ? { created_at: new Date(new Date(createdAt).getTime() + i * 1000).toISOString() } : {}),
   }));
@@ -149,6 +152,10 @@ export async function updateRouteAscent(input: unknown): Promise<ActionResult> {
   if (v.beta !== undefined) patch.beta = v.beta || null;
   if (v.topoRef !== undefined) patch.topo_ref = v.topoRef || null;
   if (v.topoUrl !== undefined) patch.topo_url = v.topoUrl || null;
+  if (v.pump !== undefined) patch.pump = v.pump;
+  if (v.reachedPct !== undefined) patch.reached_pct = v.reachedPct;
+  if (v.stopReason !== undefined) patch.stop_reason = v.stopReason;
+  if (v.moves !== undefined) patch.moves = v.moves;
   if (!Object.keys(patch).length) return { ok: true };
   const { data, error } = await viewer.supabase.from("route_ascents")
     .update(patch).eq("id", v.id).select("session_id").maybeSingle();

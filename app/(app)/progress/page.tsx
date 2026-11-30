@@ -1,3 +1,6 @@
+import { localDate_ } from "@/lib/training/sessions";
+import { RoadGoalCard } from "@/components/training/road-goal-card";
+import { loadRoadSummary } from "@/lib/data/road-to-6a";
 import Link from "next/link";
 import { BoardProgress } from "@/components/climbing/board-progress";
 import { boardPyramids } from "@/lib/analytics/boards";
@@ -63,8 +66,9 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
   const pa = progressAreaDictionary(locale).climbing;
   const rd = routeDictionary(locale);
   const keepPeriod = sp.period === undefined ? undefined : periodKey;
-  const [dataset, allRoutes, boardRows] = await Promise.all([
+  const [dataset, allRoutes, boardRows, road] = await Promise.all([
     loadClimbingDataset(viewer.supabase), loadRouteAscents(viewer.supabase), loadBoardAscents(viewer.supabase),
+    tab === "overview" ? loadRoadSummary(viewer.supabase, localDate_(new Date())) : Promise.resolve(null),
   ]);
   // Every boulder on Font (the climber's own lines, then the default table); native grades stay stored as logged.
   const fv = await loadFontView(viewer.supabase, dataset);
@@ -173,6 +177,7 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
             { label: pa.statBoardClimbs, value: boardClimbs, ...SECTION.boards },
           ]} />
       </section>
+      {road ? <RoadGoalCard locale={locale} summary={road} /> : null}
       <SectionRows label={pa.sectionsTitle} title={pa.sectionsTitle} rows={rows} />
     </div>;
   }

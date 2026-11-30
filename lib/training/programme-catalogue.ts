@@ -1,5 +1,6 @@
 import { fmt, type Locale } from "@/lib/i18n";
 import type { PhaseKind, PlanPlace, TrainingPlanInput } from "./plans";
+import { ROAD_PROGRAMMES } from "./road-to-6a/programme";
 
 /**
  * Ready-made programmes the climber can follow from /programmes ("Programmes proposés").
@@ -24,6 +25,8 @@ type CatalogueSession = {
   title: Localized;
   notes: Localized;
   optional?: boolean;
+  /** A permanent LEBLOND séance this session starts ("r6a:<séance>:<level>", lib/training/road-to-6a). */
+  sessionRef?: string;
 };
 
 type CataloguePhase = {
@@ -301,6 +304,8 @@ export const PROGRAMME_CATALOGUE: readonly CatalogueProgramme[] = [
       deload([s.free(1, 60), s.mobility(3, 30, false)]),
     ],
   },
+  // Road to 6A: the first route-specific programme, built on LEBLOND's own séances.
+  ...ROAD_PROGRAMMES,
 ];
 
 export function catalogueProgramme(id: string): CatalogueProgramme | undefined {
@@ -328,6 +333,7 @@ export function cataloguePlan(p: CatalogueProgramme, locale: Locale): TrainingPl
     sessions: [...phase.sessions].sort((a, b) => a.day - b.day).map((x) => ({
       day: x.day, methodId: x.methodId, minutes: x.minutes, place: x.place,
       title: x.title[locale], notes: x.notes[locale], ...(x.optional ? { optional: true } : {}),
+      ...(x.sessionRef ? { sessionRef: x.sessionRef } : {}),
     })),
   }));
   const weeks = catalogueWeeks(p);
