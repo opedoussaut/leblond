@@ -7,7 +7,7 @@ import { linkClass } from "@/components/ui/button";
 import { IconNext } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
 import { DayDots } from "@/components/calendar/day-dots";
-import { RoadGoalActions, RoadStartButton, RoadStartForm } from "@/components/training/road-to-6a";
+import { RoadGoalActions, RoadRescheduleButton, RoadStartButton, RoadStartForm } from "@/components/training/road-to-6a";
 import { requireViewer } from "@/lib/auth/viewer";
 import { listGymsWithFavourites } from "@/lib/data/gyms";
 import { loadRoadState } from "@/lib/data/road-to-6a";
@@ -66,7 +66,7 @@ export default async function RoadToSixAPage() {
     </div>;
   }
 
-  const { config, progress, view, next, points } = state;
+  const { config, progress, view, next, points, reschedule } = state;
   const nextS = next ? ROAD_SESSION_BY_KEY.get(next.key)! : null;
   const ranked = state.limiters;
   const top = ranked[0] ?? null;
@@ -159,6 +159,10 @@ export default async function RoadToSixAPage() {
             {done === "DONE" ? <span className="text-xs font-bold text-ok">{d.done}</span>
               : <>{done === "PLANNED" ? <span className="text-xs font-semibold text-ink-3">{d.planned}</span> : null}
                 {done === "MISSED" && !slot.optional ? <span className="rounded-full bg-warn/12 px-2 py-0.5 text-xs font-bold text-warn">{d.missed}</span> : null}
+                {done === "RESCHEDULED" ? <span className="text-xs font-semibold text-ink-3">{(() => {
+                  const r = progress.rescheduled.find((x) => x.week === view.week && x.key === slot.key);
+                  return r ? fmt(d.rescheduledOn, { date: dateLabel(r.date) }) : d.rescheduled;
+                })()}</span> : null}
                 <RoadStartButton locale={locale} roadKey={slot.key} level={levelOf(slot.key, slot.level)} today={today} size="sm" /></>}
           </li>;
         })}
@@ -176,6 +180,17 @@ export default async function RoadToSixAPage() {
             {m.keys.map((k) => { const r = ROAD_SESSION_BY_KEY.get(k); return r ? `${r.code} · ${r.title[locale]}` : k; }).join(", ")}</li>)}
         </ul>
       </div>
+      {reschedule.placed.length || reschedule.unplaced.length ? <div className="leblond-premium-surface space-y-3 p-5 text-sm">
+        <p className="font-semibold text-ink">{d.rescheduleTitle}</p>
+        <p className="text-ink-2">{d.rescheduleIntro}</p>
+        {reschedule.placed.length ? <ul className="space-y-1">
+          {reschedule.placed.map((p) => { const r = ROAD_SESSION_BY_KEY.get(p.key); return <li key={p.key + p.date}>
+            {fmt(d.rescheduleOn, { name: r ? `${r.code} · ${r.title[locale]}` : p.key, date: dateLabel(p.date) })}</li>; })}
+        </ul> : null}
+        {reschedule.unplaced.length ? <p className="text-ink-3">{fmt(d.rescheduleNone, {
+          list: reschedule.unplaced.map((k) => ROAD_SESSION_BY_KEY.get(k)?.code ?? k).join(", ") })}</p> : null}
+        {reschedule.placed.length ? <RoadRescheduleButton locale={locale} today={today} /> : null}
+      </div> : null}
     </section> : null}
 
     <RoadGoalActions locale={locale} id={milestone.id} config={config} today={today}
