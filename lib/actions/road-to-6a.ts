@@ -5,7 +5,11 @@ import { z } from "zod";
 import { requireViewer } from "@/lib/auth/viewer";
 import { followCatalogueProgramme } from "@/lib/actions/training-plans";
 import { HOME_EQUIPMENT } from "@/lib/training/road-to-6a";
-import { ROAD_HORIZON_WEEKS, ROAD_PROGRAMME_IDS, ROAD_WEEKS } from "@/lib/training/road-to-6a/programme";
+import { ROAD_HORIZON_WEEKS, ROAD_PROGRAMME_IDS, ROAD_WEEKS, roadPhaseAt } from "@/lib/training/road-to-6a/programme";
+import { levelFor } from "@/lib/training/road-to-6a";
+import { programmeWeek } from "@/lib/analytics/road-to-6a";
+import { loadRoadState } from "@/lib/data/road-to-6a";
+import { createTrainingSession } from "@/lib/actions/training-sessions";
 
 type Result = { ok: true } | { ok: false; error: "invalid" | "exists" | "limit" | "unknown" };
 
@@ -114,4 +118,28 @@ export async function saveHomeEquipment(input: unknown): Promise<Result> {
   revalidatePath("/profile");
   revalidateRoad();
   return { ok: true };
+}
+
+/**
+ * Plans the missed séances again (this week's and last week's) on the free days
+ * the recovery rules allow: the proposal is computed again here, from the
+ * climber's own data, so what is created is what the page showed. Each becomes
+ * a planned Road to 6A séance at the level the rules allow on its new date.
+ */
+export async function rescheduleRoadMissed(today: string): Promise<{ ok: true; placed: number } | { ok: false; error: "invalid" | "unknown" }> {
+  const viewer = await requireViewer();
+  if (!z.iso.date().safeParse(today).success) return { ok: false, error: "invalid" };
+  const state = await loadRoadState(viewer.supabase, today);
+  if (!state) return { ok: false, error: "invalid" };
+  let placed = 0;
+  for (const p of state.reschedule.placed) {
+    const week = Math.min(Math.max(1, programmeWeek(state.milestone.startsOn, p.date)), ROAD_WEEKS);
+    const level = levelFor(p.key, roadPhaseAt(week).phase.level, state.progress.done).level;
+    const r = await createTrainingSession({ source: "road6a", roadKey: p.key, level, date: p.date, time: "", startNow: false });
+    if (!r.ok) return placed ? { ok: true, placed } : { ok: false, error: "unknown" };
+    placed++;
+  }
+  revalidateRoad();
+  revalidatePath("/calendar");
+  return { ok: true, placed };
 }

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Play } from "lucide-react";
 import { createTrainingSession } from "@/lib/actions/training-sessions";
-import { saveHomeEquipment, setRoadConfig, startRoadToSixA, updateRoadGoal } from "@/lib/actions/road-to-6a";
+import { rescheduleRoadMissed, saveHomeEquipment, setRoadConfig, startRoadToSixA, updateRoadGoal } from "@/lib/actions/road-to-6a";
 import { HOME_EQUIPMENT, type HomeEquipment } from "@/lib/training/road-to-6a/equipment";
 import { fmt, type Locale } from "@/lib/i18n";
 import { roadDictionary } from "@/lib/i18n/road-to-6a";
@@ -154,4 +154,22 @@ export function HomeEquipmentForm({ locale, initial, initialKettlebellKg }: {
     <button type="submit" disabled={pending} className={buttonClass("primary", "md")}>{d.saveEquipment}</button>
     {notice ? <p role={notice.ok ? "status" : "alert"} className={cn("text-sm font-semibold", notice.ok ? "text-ink-2" : "text-danger")}>{notice.text}</p> : null}
   </form>;
+}
+
+/** Plans the missed séances again on the days the page proposes. */
+export function RoadRescheduleButton({ locale, today }: { locale: Locale; today: string }) {
+  const d = roadDictionary(locale);
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  return <div className="space-y-2">
+    <button type="button" disabled={pending} className={buttonClass("primary", "md")}
+      onClick={() => start(async () => {
+        setMessage(null);
+        const r = await rescheduleRoadMissed(today);
+        setMessage(r.ok ? { ok: true, text: fmt(d.rescheduleDone, { n: r.placed }) } : { ok: false, text: d.rescheduleError });
+        if (r.ok) router.refresh();
+      })}>{d.rescheduleCta}</button>
+    {message ? <p role={message.ok ? "status" : "alert"} className={cn("text-sm font-semibold", message.ok ? "text-ink-2" : "text-danger")}>{message.text}</p> : null}
+  </div>;
 }
