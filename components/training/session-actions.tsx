@@ -204,3 +204,25 @@ export function PlanSessionControls({ locale, planId, sessions, today, monday, p
       <p role="status" className="text-sm font-semibold text-ink-2">{message.msg}</p>) : null}
   </section>;
 }
+
+/** Aujourd'hui: start one séance of the followed programme's weekly template today. */
+export function PlanDayStartButton({ locale, planId, planSessionIndex, phaseIndex, today, label }: {
+  locale: Locale; planId: string; planSessionIndex: number; phaseIndex: number; today: string; label: string;
+}) {
+  const t = trainingSessionDictionary(locale);
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [message, setMessage] = useState<{ msg: string } & LiveError | null>(null);
+  return <div className="flex shrink-0 flex-col items-end gap-1">
+    <button type="button" disabled={pending}
+      onClick={() => start(async () => {
+        setMessage(null);
+        const r = await createTrainingSession({ source: "plan", planId, planSessionIndex, phaseIndex, date: today, time: "", startNow: true });
+        if (!r.ok) { setMessage({ msg: r.error === "live" ? "live" : t.error, liveId: r.liveId }); return; }
+        router.push("/train/sessions/" + r.data.id);
+      })}
+      className={buttonClass("secondary", "sm")}><IconPlay /> {label}</button>
+    {message ? (message.msg === "live" ? <LiveNotice locale={locale} liveId={message.liveId} />
+      : <p role="alert" className="text-xs font-semibold text-danger">{message.msg}</p>) : null}
+  </div>;
+}

@@ -7,7 +7,11 @@ import { monthBounds, type CalendarEvent, type LoggedSession } from "@/lib/calen
 import { calendarDictionary } from "@/lib/i18n/calendar";
 import { METHODS_FOR_PLANS } from "@/lib/training/catalogue";
 import { localDate_ } from "@/lib/training/sessions";
-import type { CalendarTraining } from "@/components/calendar/calendar-workspace";
+import type { CalendarTraining, ProgrammeSlot } from "@/components/calendar/calendar-workspace";
+import { loadProgramme } from "@/lib/data/programme";
+import { templateDayItems } from "@/lib/calendar/day-summary";
+import { dateForPlanDay, mondayOf } from "@/lib/training/sessions";
+import { methodName } from "@/lib/i18n/method-titles";
 
 export const metadata = { title: "LEBLOND — Agenda" };
 export default async function CalendarPage({ searchParams }: PageProps<"/calendar">) {
@@ -19,7 +23,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const raw = typeof sp.month === "string" ? sp.month : thisMonth;
   const month = monthBounds(raw) ? raw : thisMonth;
   const range = monthBounds(month)!;
-  const [{ data: events, error }, { data: sessions }, { data: training }] = await Promise.all([
+  const today = localDate_(new Date());
+  const week = Array.from({ length: 7 }, (_, i) => dateForPlanDay(mondayOf(today), i));
+  const [{ data: events, error }, { data: sessions }, { data: training }, programme, { data: weekTraining }] = await Promise.all([
     viewer.supabase.from("calendar_entries")
       .select("id,event_date,start_time,title,kind,discipline,duration_minutes,method_id,notes,status")
       .gte("event_date", range.first).lte("event_date", range.last)
@@ -34,6 +40,9 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
       .select("id,title,status,scheduled_date,scheduled_time,planned_minutes,actual_minutes,calendar_entry_id,completed_at,created_at")
       .or(`and(scheduled_date.gte.${range.first},scheduled_date.lte.${range.last}),and(scheduled_date.is.null,created_at.gte.${range.first}T00:00:00,created_at.lte.${range.last}T23:59:59)`)
       .limit(300),
+    loadProgramme(viewer.supabase, today),
+    viewer.supabase.from("training_sessions").select("title,status,scheduled_date,plan_id,plan_session_index")
+      .gte("scheduled_date", week[0]).lte("scheduled_date", week[6]),
   ]);
   const transformed: CalendarEvent[] = (events ?? []).map((e) => ({
     id:e.id, eventDate:e.event_date, startTime:e.start_time?.slice(0,5) ?? "",
@@ -48,11 +57,22 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
     id: s.id, title: s.title, status: s.status, eventDate: s.scheduled_date ?? localDate_(new Date(s.created_at)),
     startTime: s.scheduled_time?.slice(0,5) ?? "", minutes: s.actual_minutes ?? s.planned_minutes, calendarEntryId: s.calendar_entry_id,
   }));
+  // This week's séances of the followed programme that no séance record stands for yet.
+  const pv = programme.view;
+  const plan = pv?.plan && !pv.finished ? pv.plan : null;
+  const programmeSlots: ProgrammeSlot[] = plan && pv ? templateDayItems({
+    today, planId: plan.id, startDate: pv.startDate, dates: week.filter((d) => d >= range.first && d <= range.last), sessions: plan.sessions,
+    trainings: (weekTraining ?? []).flatMap((s) => s.scheduled_date ? [{ date: s.scheduled_date, status: s.status, title: s.title, planId: s.plan_id, planSessionIndex: s.plan_session_index }] : []),
+  }).flatMap((x) => {
+    const s = plan.sessions[x.index];
+    const m = METHODS_FOR_PLANS.find((y) => y.id === s.methodId);
+    return x.state ? [{ key: x.date + ":" + x.index, eventDate: x.date, title: s.title ?? (m ? methodName(m, locale) : plan.name), minutes: s.minutes, state: x.state }] : [];
+  }) : [];
   const t=calendarDictionary(locale);
   const presetMethod = typeof sp.method === "string" && METHODS_FOR_PLANS.some(m=>m.id===sp.method) ? sp.method : "";
   return <div className="space-y-5">
     <PageHeader icon={<PAGE_ICONS.calendar />} title={t.title} subtitle={t.subtitle}/>
     {error ? <p role="alert" className="text-sm text-danger">{t.error}</p> : null}
-    <CalendarWorkspace month={month} locale={locale} events={transformed} sessions={recorded} trainings={trainings} presetMethod={presetMethod}/>
+    <CalendarWorkspace month={month} locale={locale} events={transformed} sessions={recorded} trainings={trainings} programmeSlots={programmeSlots} presetMethod={presetMethod}/>
   </div>;
 }
