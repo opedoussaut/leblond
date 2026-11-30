@@ -261,7 +261,7 @@ export const MAIN_PHASES = ROAD_PHASES;
 /* ── Where the climber is in the programme ─────────────────────────────── */
 
 /** DONE, PLANNED (put on the calendar, still ahead), TODO (ahead), MISSED (its day has passed and it was not done). */
-export type SlotStatus = "DONE" | "PLANNED" | "TODO" | "MISSED";
+export type SlotStatus = "DONE" | "PLANNED" | "TODO" | "MISSED" | "RESCHEDULED";
 
 /** A day of the current week: required séances planned that day, and Road to 6A séances done that day (planned or not). */
 export type RoadDay = { day: number; date: string; planned: number; done: number };
@@ -285,6 +285,8 @@ export type RoadProgress = {
   /** Required séances of the past weeks and of this week's past days that were not done, newest week first. */
   missed: Array<{ week: number; keys: string[] }>;
   missedCount: number;
+  /** Missed séances already planned again on a later date (today or after), newest week first. */
+  rescheduled: Array<{ week: number; key: string; date: string }>;
   /** Hard séances done the day after another hard séance. */
   stackedHardDays: number;
   /** Séances since the start that ended with pain above 2/10. */
@@ -303,25 +305,39 @@ export function roadProgress(input: {
   const since = done.filter((h) => h.date >= startsOn);
   const week = programmeWeek(startsOn, today);
   const doneThisWeek = week >= 1 ? since.filter((h) => programmeWeek(startsOn, h.date) === week).map((h) => h.key) : [];
-  const plannedThisWeek = week >= 1 ? input.history.filter((h) => h.scheduled && programmeWeek(startsOn, h.date) === week).map((h) => h.key) : [];
+  // Séances planned today or later: they stand for this week's coming slots first, then for missed ones (rescheduled).
+  const upcoming = input.history.filter((h) => h.scheduled && h.date >= today).map((h) => ({ key: h.key, date: h.date }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const claim = (key: string, thisWeekOnly: boolean) => {
+    const i = upcoming.findIndex((u) => u.key === key && (!thisWeekOnly || programmeWeek(startsOn, u.date) === week));
+    return i < 0 ? null : upcoming.splice(i, 1)[0];
+  };
 
   let plannedSoFar = 0;
   for (let w = 1; w <= Math.min(week, ROAD_HORIZON_WEEKS); w++) {
     for (const s of roadWeekSlots(Math.min(w, ROAD_WEEKS), config)) if (!s.optional && (w < week || s.day < weekday)) plannedSoFar++;
   }
 
-  const left = [...doneThisWeek], booked = [...plannedThisWeek];
+  const left = [...doneThisWeek];
   const take = (list: string[], key: string) => { const i = list.indexOf(key); if (i < 0) return false; list.splice(i, 1); return true; };
   const slots = week >= 1 ? roadWeekSlots(Math.min(week, ROAD_WEEKS), config) : [];
-  const weekStatus: SlotStatus[] = slots.map((s) => (take(left, s.key) ? "DONE"
-    : s.day < weekday ? (take(booked, s.key), "MISSED") : take(booked, s.key) ? "PLANNED" : "TODO"));
+  const weekStatus: Array<SlotStatus | null> = slots.map((s) => (take(left, s.key) ? "DONE" : null));
+  slots.forEach((s, i) => { if (!weekStatus[i] && s.day >= weekday) weekStatus[i] = claim(s.key, true) ? "PLANNED" : "TODO"; });
+  const rescheduled: Array<{ week: number; key: string; date: string }> = [];
+  slots.forEach((s, i) => {
+    if (weekStatus[i]) return;
+    const again = s.optional ? null : claim(s.key, false);
+    if (again) rescheduled.push({ week, key: s.key, date: again.date });
+    weekStatus[i] = again ? "RESCHEDULED" : "MISSED";
+  });
   const extraThisWeek = left;
 
   // Past weeks: each required slot is matched with a séance of the same key done that week (the current configuration).
   const missed: Array<{ week: number; keys: string[] }> = [];
   for (let w = Math.min(week, ROAD_HORIZON_WEEKS + 1) - 1; w >= 1; w--) {
     const doneThere = since.filter((h) => programmeWeek(startsOn, h.date) === w).map((h) => h.key);
-    const keys = roadWeekSlots(Math.min(w, ROAD_WEEKS), config).filter((sl) => !sl.optional && !take(doneThere, sl.key)).map((sl) => sl.key);
+    const keys = roadWeekSlots(Math.min(w, ROAD_WEEKS), config).filter((sl) => !sl.optional && !take(doneThere, sl.key)).map((sl) => sl.key)
+      .filter((key) => { const again = claim(key, false); if (again) rescheduled.push({ week: w, key, date: again.date }); return !again; });
     if (keys.length) missed.push({ week: w, keys });
   }
   const missedThisWeek = slots.filter((sl, i) => !sl.optional && weekStatus[i] === "MISSED").map((sl) => sl.key);
@@ -339,8 +355,71 @@ export function roadProgress(input: {
   const stackedHardDays = [...hardDays].filter((n) => hardDays.has(n - 1)).length;
 
   return {
-    weekday, done, doneThisWeek, doneSinceStart: since.length, plannedSoFar, weekStatus, extraThisWeek, days,
-    missed, missedCount: missed.reduce((n, m) => n + m.keys.length, 0), stackedHardDays,
+    weekday, done, doneThisWeek, doneSinceStart: since.length, plannedSoFar, weekStatus: weekStatus as SlotStatus[], extraThisWeek, days,
+    missed, missedCount: missed.reduce((n, m) => n + m.keys.length, 0), rescheduled, stackedHardDays,
     painfulSessions: since.filter((h) => (h.pain ?? 0) > 2).length,
   };
+}
+
+/** Days ahead a missed séance can be planned again (today included). */
+export const RESCHEDULE_WINDOW_DAYS = 7;
+
+/**
+ * Where to plan the missed séances again so the programme stays on track: this
+ * week's and last week's missed séances (older ones are let go), newest first,
+ * each on the first day of the coming week (today included) that holds no other
+ * séance — done, planned, or a slot of the programme still to do — so missed
+ * séances are never crammed together. A HARD séance never lands the day before
+ * or after another hard one. A séance that finds no such day is left out
+ * (`unplaced`): the programme simply carries on.
+ */
+export function rescheduleMissed(input: {
+  startsOn: string; today: string; config: RoadConfig; progress: RoadProgress;
+  history: ReadonlyArray<RoadDone & { scheduled: boolean }>;
+}): { placed: Array<{ key: string; date: string; week: number }>; unplaced: string[] } {
+  const { startsOn, today, config, progress } = input;
+  const week = programmeWeek(startsOn, today);
+  const empty = { placed: [], unplaced: [] };
+  if (week < 1 || week > ROAD_HORIZON_WEEKS) return empty;
+  const toPlace = progress.missed.filter((m) => m.week >= week - 1).flatMap((m) => m.keys.map((key) => ({ key, week: m.week })));
+  if (!toPlace.length) return empty;
+
+  const t0 = dayNumber(today);
+  const dateOf = (n: number) => new Date(n * DAY + 12 * 3_600_000).toISOString().slice(0, 10);
+  const load = new Map<number, string[]>();
+  const add = (n: number, key: string) => load.set(n, [...(load.get(n) ?? []), key]);
+  // What already fills each day: séances done (yesterday counts for the hard-day rule), séances planned, and slots still to do.
+  for (const h of input.history) {
+    const n = dayNumber(h.date);
+    if (n >= t0 - 1 && n <= t0 + RESCHEDULE_WINDOW_DAYS) add(n, h.key);
+  }
+  for (let n = t0; n <= t0 + RESCHEDULE_WINDOW_DAYS; n++) {
+    const date = dateOf(n), w = programmeWeek(startsOn, date);
+    if (w < 1 || w > ROAD_HORIZON_WEEKS) continue;
+    const wd = (new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7;
+    const slots = roadWeekSlots(Math.min(w, ROAD_WEEKS), config);
+    slots.forEach((sl, i) => {
+      if (sl.optional || sl.day !== wd) return;
+      if (w === week && progress.weekStatus[i] !== "TODO") return; // done already, or its planned séance is counted above
+      add(n, sl.key);
+    });
+  }
+  const hard = (n: number) => (load.get(n) ?? []).some((k) => ROAD_SESSION_BY_KEY.get(k)?.load === "HARD");
+
+  const placed: Array<{ key: string; date: string; week: number }> = [];
+  const unplaced: string[] = [];
+  for (const m of toPlace) {
+    const isHard = ROAD_SESSION_BY_KEY.get(m.key)?.load === "HARD";
+    let at: number | null = null;
+    for (let n = t0; n < t0 + RESCHEDULE_WINDOW_DAYS && at === null; n++) {
+      if (programmeWeek(startsOn, dateOf(n)) > ROAD_HORIZON_WEEKS) break;
+      if ((load.get(n) ?? []).length) continue;
+      if (isHard && (hard(n - 1) || hard(n + 1))) continue;
+      at = n;
+    }
+    if (at === null) { unplaced.push(m.key); continue; }
+    add(at, m.key);
+    placed.push({ key: m.key, date: dateOf(at), week: m.week });
+  }
+  return { placed, unplaced };
 }

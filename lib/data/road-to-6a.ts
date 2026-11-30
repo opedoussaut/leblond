@@ -1,7 +1,7 @@
 import "server-only";
 import type { ServerSupabase } from "@/lib/supabase/server";
 import {
-  milestoneView, nextSession, rankLimiters, roadProgress, weeklyPoints,
+  milestoneView, nextSession, rankLimiters, rescheduleMissed, roadProgress, weeklyPoints,
   type Milestone, type MilestoneView, type RouteAttempt, type StopReason,
 } from "@/lib/analytics/road-to-6a";
 import { roadConfigOf, type RoadConfig } from "@/lib/training/road-to-6a/programme";
@@ -183,7 +183,8 @@ export async function loadRoadState(supabase: ServerSupabase, today: string) {
     attempts, sessionLimiters: limiters, planned: progress.plannedSoFar, done: progress.doneSinceStart,
     stackedHardDays: progress.stackedHardDays, painfulSessions: progress.painfulSessions,
   });
-  return { milestone, config, attempts, progress, view, next, limiters: limiterRanking, points: weeklyPoints(milestone, attempts, today) };
+  const reschedule = rescheduleMissed({ startsOn: milestone.startsOn, today, config, progress, history });
+  return { milestone, config, attempts, progress, view, next, reschedule, limiters: limiterRanking, points: weeklyPoints(milestone, attempts, today) };
 }
 
 export type RoadState = NonNullable<Awaited<ReturnType<typeof loadRoadState>>>;

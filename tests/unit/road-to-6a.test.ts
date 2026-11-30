@@ -11,7 +11,7 @@ import {
 } from "@/lib/training/road-to-6a";
 import { ROAD_PHASES, ROAD_PROGRAMME_IDS, ROAD_WEEKS, roadPhaseAt, roadWeekSlots } from "@/lib/training/road-to-6a/programme";
 import {
-  milestoneView, nextSession, programmeWeek, rankLimiters, roadProgress, validates, weeklyPoints, LIMITER_SESSION, LIMITERS,
+  milestoneView, nextSession, programmeWeek, rankLimiters, rescheduleMissed, roadProgress, validates, weeklyPoints, LIMITER_SESSION, LIMITERS,
   type Milestone, type RouteAttempt,
 } from "@/lib/analytics/road-to-6a";
 
@@ -381,6 +381,45 @@ describe("Road to 6A progress in the week", () => {
     // Monday 16 Nov: one séance planned, two done.
     expect(p.days[0]).toEqual({ day: 0, date: "2026-11-16", planned: 1, done: 2 });
     expect(p.days[2]).toMatchObject({ date: "2026-11-18", planned: 1, done: 0 });
+  });
+
+  const missedHistory = [
+    done("voie-conti-01", "2026-11-14"),
+    done("baseline-6a", "2026-11-07"), done("mobilite-03", "2026-11-02"), done("force-01", "2026-11-04"),
+    done("mobilite-03", "2026-11-16"), done("voie-tech-01", "2026-11-16"),
+  ];
+
+  it("a missed séance planned again on a later day reads as rescheduled, not missed", () => {
+    const history = [...missedHistory, { ...done("force-01", "2026-11-20"), scheduled: true }, { ...done("mobilite-03", "2026-11-22"), scheduled: true }];
+    const p = roadProgress({ startsOn: "2026-11-02", today: "2026-11-19", config: "A", history });
+    expect(p.weekStatus).toEqual(["DONE", "RESCHEDULED", "TODO"]);
+    expect(p.rescheduled).toEqual([{ week: 3, key: "force-01", date: "2026-11-20" }, { week: 2, key: "mobilite-03", date: "2026-11-22" }]);
+    expect(p.missed).toEqual([{ week: 2, keys: ["force-01"] }]);
+  });
+
+  it("plans missed séances again on free days, one a day, never next to another hard day", () => {
+    const today = "2026-11-19";
+    const p = roadProgress({ startsOn: "2026-11-02", today, config: "A", history: missedHistory });
+    const r = rescheduleMissed({ startsOn: "2026-11-02", today, config: "A", progress: p, history: missedHistory });
+    const dates = r.placed.map((x) => x.date);
+    expect(new Set(dates).size).toBe(dates.length);
+    expect(r.placed.map((x) => x.key).sort()).toEqual(["force-01", "force-01", "mobilite-03"]);
+    // Saturday 21 holds the conti still to do: nothing lands there.
+    expect(dates).not.toContain("2026-11-21");
+    const hard = r.placed.filter((x) => x.key === "force-01").map((x) => Date.parse(x.date) / 86_400_000).sort((a, b) => a - b);
+    expect(hard[1] - hard[0]).toBeGreaterThan(1);
+    expect(r.placed[0]).toEqual({ key: "force-01", date: "2026-11-19", week: 3 });
+    expect(r.unplaced).toEqual([]);
+    // Once they are planned, nothing is left to reschedule.
+    const after = [...missedHistory, ...r.placed.map((x) => ({ ...done(x.key, x.date), scheduled: true }))];
+    const p2 = roadProgress({ startsOn: "2026-11-02", today, config: "A", history: after });
+    expect(rescheduleMissed({ startsOn: "2026-11-02", today, config: "A", progress: p2, history: after }).placed).toEqual([]);
+  });
+
+  it("lets go of séances older than last week, and leaves out what finds no free day", () => {
+    const p = roadProgress({ startsOn: "2026-11-02", today: "2026-11-26", config: "A", history: missedHistory });
+    const r = rescheduleMissed({ startsOn: "2026-11-02", today: "2026-11-26", config: "A", progress: p, history: missedHistory });
+    expect(r.placed.every((x) => x.week >= 3)).toBe(true);
   });
 
   it("counts hard séances on consecutive days and painful séances", () => {
