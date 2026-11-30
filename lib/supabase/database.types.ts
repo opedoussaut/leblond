@@ -413,6 +413,66 @@ export type Database = {
           },
         ];
       };
+      goal_milestones: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: "ROAD_TO_6A";
+          name: string;
+          discipline: "ROUTE";
+          grade: string;
+          style: "LEAD" | "TOPROPE" | "AUTOBELAY";
+          primary_gym_id: string | null;
+          secondary_gym_id: string | null;
+          plan_id: string | null;
+          starts_on: string;
+          target_on: string;
+          horizon_on: string;
+          status: "ACTIVE" | "RECALIBRATE" | "ABANDONED";
+          notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          kind?: "ROAD_TO_6A";
+          name: string;
+          discipline?: "ROUTE";
+          grade: string;
+          style: "LEAD" | "TOPROPE" | "AUTOBELAY";
+          primary_gym_id?: string | null;
+          secondary_gym_id?: string | null;
+          plan_id?: string | null;
+          starts_on: string;
+          target_on: string;
+          horizon_on: string;
+          status?: "ACTIVE" | "RECALIBRATE" | "ABANDONED";
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          kind?: "ROAD_TO_6A";
+          name?: string;
+          discipline?: "ROUTE";
+          grade?: string;
+          style?: "LEAD" | "TOPROPE" | "AUTOBELAY";
+          primary_gym_id?: string | null;
+          secondary_gym_id?: string | null;
+          plan_id?: string | null;
+          starts_on?: string;
+          target_on?: string;
+          horizon_on?: string;
+          status?: "ACTIVE" | "RECALIBRATE" | "ABANDONED";
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       board_goals: {
         Row: {
           id: string;
@@ -600,6 +660,10 @@ export type Database = {
           tries: number;
           created_at: string;
           updated_at: string;
+          pump: number | null;
+          reached_pct: number | null;
+          stop_reason: "PUMP" | "FINGERS_OPENING" | "TECHNIQUE" | "FEAR" | "PAIN" | "BREATH" | "OTHER" | null;
+          moves: number | null;
         };
         Insert: {
           beta?: string | null;
@@ -623,6 +687,10 @@ export type Database = {
           tries?: number;
           created_at?: string;
           updated_at?: string;
+          pump?: number | null;
+          reached_pct?: number | null;
+          stop_reason?: "PUMP" | "FINGERS_OPENING" | "TECHNIQUE" | "FEAR" | "PAIN" | "BREATH" | "OTHER" | null;
+          moves?: number | null;
         };
         Update: {
           beta?: string | null;
@@ -646,6 +714,10 @@ export type Database = {
           tries?: number;
           created_at?: string;
           updated_at?: string;
+          pump?: number | null;
+          reached_pct?: number | null;
+          stop_reason?: "PUMP" | "FINGERS_OPENING" | "TECHNIQUE" | "FEAR" | "PAIN" | "BREATH" | "OTHER" | null;
+          moves?: number | null;
         };
         Relationships: [
           {
@@ -2076,6 +2148,8 @@ export type Database = {
           target_route_grade: string | null;
           updated_at: string;
           weight_kg: number | null;
+          home_equipment: string[];
+          home_kettlebell_max_kg: number | null;
         };
         Insert: {
           avatar_url?: string | null;
@@ -2097,6 +2171,8 @@ export type Database = {
           target_route_grade?: string | null;
           updated_at?: string;
           weight_kg?: number | null;
+          home_equipment?: string[];
+          home_kettlebell_max_kg?: number | null;
         };
         Update: {
           avatar_url?: string | null;
@@ -2118,6 +2194,8 @@ export type Database = {
           target_route_grade?: string | null;
           updated_at?: string;
           weight_kg?: number | null;
+          home_equipment?: string[];
+          home_kettlebell_max_kg?: number | null;
         };
         Relationships: [];
       };

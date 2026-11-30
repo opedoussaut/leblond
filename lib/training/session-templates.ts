@@ -53,7 +53,9 @@ export type ExerciseSnapshot = {
   demo?: { label: string; url: string };
   /** Coach sessions only: one of LEBLOND's own drawings (lib/training/illustrations.ts). */
   illustration?: string;
-  /** Mobility Rebuild séances only: minutes booked for the exercise, rests included. */
+  /** Road to 6A séances only: sets are done per hand, the set logger asks which one. */
+  perHand?: boolean;
+  /** Mobility Rebuild and Road to 6A séances: minutes booked for the exercise, rests included. */
   minutes?: number;
   /** Mobility Rebuild séances only: what to do instead if the exercise hurts or blocks. */
   alternative?: string;
