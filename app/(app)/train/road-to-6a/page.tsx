@@ -7,7 +7,7 @@ import { linkClass } from "@/components/ui/button";
 import { IconNext } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
 import { DayDots } from "@/components/calendar/day-dots";
-import { RoadGoalActions, RoadRescheduleButton, RoadStartButton, RoadStartForm } from "@/components/training/road-to-6a";
+import { RoadGoalActions, RoadRescheduleButton, RoadRestartButton, RoadStartButton, RoadStartForm } from "@/components/training/road-to-6a";
 import { requireViewer } from "@/lib/auth/viewer";
 import { listGymsWithFavourites } from "@/lib/data/gyms";
 import { loadRoadState } from "@/lib/data/road-to-6a";
@@ -54,9 +54,9 @@ export default async function RoadToSixAPage() {
     <p>{d.source} <a href={SOURCE_URL} className={linkClass} rel="noreferrer" target="_blank">Lattice Training</a></p>
   </footer>;
 
+  const day = new Date(today + "T12:00:00Z").getUTCDay();
+  const nextMonday = new Date(Date.parse(today + "T12:00:00Z") + (((8 - day) % 7) || 7) * 86_400_000).toISOString().slice(0, 10);
   if (!state || !milestone) {
-    const day = new Date(today + "T12:00:00Z").getUTCDay();
-    const nextMonday = new Date(Date.parse(today + "T12:00:00Z") + (((8 - day) % 7) || 7) * 86_400_000).toISOString().slice(0, 10);
     return <div className="space-y-8">
       {header}
       {goalLadder}
@@ -98,6 +98,13 @@ export default async function RoadToSixAPage() {
       {view.pastHorizon ? <p role="status" className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm font-semibold text-ink">{d.pastHorizon}</p>
         : view.pastTarget ? <p role="status" className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm font-semibold text-ink">{d.pastTarget}</p> : null}
     </div>
+
+    {!state.planCurrent && view.status !== "ACHIEVED" ? <section aria-labelledby="road-revised" role="status"
+      className="space-y-3 rounded-2xl border border-warn/40 bg-warn/10 p-5 text-sm">
+      <h2 id="road-revised" className="font-black text-ink">{d.revisedTitle}</h2>
+      <p className="text-ink-2">{d.revisedText}</p>
+      <RoadRestartButton locale={locale} startsOn={day === 1 ? today : nextMonday} startLabel={longDate(day === 1 ? today : nextMonday)} />
+    </section> : null}
 
     {view.status !== "ACHIEVED" ? <section aria-labelledby="road-next" className="space-y-3">
       <h2 id="road-next" className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-3"><HeadingMark />{d.nextSession}</h2>
@@ -257,16 +264,25 @@ export default async function RoadToSixAPage() {
 
 /** The six phases of the 12 weeks, the current one marked. */
 function PhaseList({ d, locale, current }: { d: ReturnType<typeof roadDictionary>; locale: "fr" | "en"; current: number | null }) {
-  const starts = ROAD_PHASES.map((_, i) => 1 + ROAD_PHASES.slice(0, i).reduce((n, p) => n + p.weeks, 0));
+  // Consecutive phases with the same name show as one block (in A, weeks 9–11 alternate their wall séance week by week).
+  const groups: Array<{ first: number; last: number; start: number; weeks: number }> = [];
+  let week = 1;
+  ROAD_PHASES.forEach((p, i) => {
+    const prev = groups.at(-1);
+    if (prev && ROAD_PHASES[prev.last].name.en === p.name.en) { prev.last = i; prev.weeks += p.weeks; }
+    else groups.push({ first: i, last: i, start: week, weeks: p.weeks });
+    week += p.weeks;
+  });
   return <section aria-labelledby="road-phases" className="space-y-3">
     <h2 id="road-phases" className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-3"><HeadingMark />{d.phases}</h2>
     <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-      {ROAD_PHASES.map((p, i) => {
-        const start = starts[i];
-        const label = p.weeks === 1 ? fmt(d.phaseWeek, { n: start }) : fmt(d.phaseWeeks, { from: start, to: start + p.weeks - 1 });
-        return <li key={i} aria-current={current === i ? "step" : undefined}
-          className={cn("rounded-2xl border p-4 text-sm", current === i ? "border-accent bg-surface-2" : "border-line bg-surface")}>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-3">{label}{current === i ? ` · ${d.now}` : ""}</p>
+      {groups.map((g) => {
+        const p = ROAD_PHASES[g.first];
+        const now = current !== null && current >= g.first && current <= g.last;
+        const label = g.weeks === 1 ? fmt(d.phaseWeek, { n: g.start }) : fmt(d.phaseWeeks, { from: g.start, to: g.start + g.weeks - 1 });
+        return <li key={g.first} aria-current={now ? "step" : undefined}
+          className={cn("rounded-2xl border p-4 text-sm", now ? "border-accent bg-surface-2" : "border-line bg-surface")}>
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-3">{label}{now ? ` · ${d.now}` : ""}</p>
           <p className="mt-1 font-semibold text-ink">{p.name[locale]}</p>
           <p className="mt-1 text-ink-2">{p.objective[locale]}</p>
         </li>;

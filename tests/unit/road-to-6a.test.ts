@@ -9,7 +9,9 @@ import {
   missingEquipment, parsePlanSessionRef, planSessionRef, roadExerciseRows, roadRecovery, roadSessionOf, roadSnapshotKey, roadTitle,
   sessionEquipment, sessionMinutes, swapFor, tolerated, type RoadDone,
 } from "@/lib/training/road-to-6a";
-import { ROAD_PHASES, ROAD_PROGRAMME_IDS, ROAD_WEEKS, roadPhaseAt, roadWeekSlots } from "@/lib/training/road-to-6a/programme";
+import { ROAD_PHASES, ROAD_PROGRAMMES, ROAD_PROGRAMME_IDS, ROAD_WEEKS, roadPhaseAt, roadPlanIsCurrent, roadWeekSlots } from "@/lib/training/road-to-6a/programme";
+import { timerPlan } from "@/lib/training/timer";
+import { plannedSetCount } from "@/lib/training/sessions";
 import {
   milestoneView, nextSession, programmeWeek, rankLimiters, rescheduleMissed, roadProgress, validates, weeklyPoints, LIMITER_SESSION, LIMITERS,
   type Milestone, type RouteAttempt,
@@ -20,9 +22,13 @@ const ALL_EQUIPMENT = [...HOME_EQUIPMENT];
 const DURATION = /\d+\s*(min|h\b|heures?|hours?|minutes?)/i;
 
 describe("Road to 6A séances", () => {
-  it("has the spec's eight séances plus the baseline, with stable unique keys", () => {
+  it("has the revised séances plus the baseline, with stable unique keys", () => {
     expect(ROAD_SESSIONS.map((s) => s.code).sort()).toEqual(
-      ["BASELINE-6A", "FORCE-01", "MOBILITÉ-03", "RESI-02", "VOIE-CONTI-01", "VOIE-PROJET-6A", "VOIE-RESI-01", "VOIE-TECH-01"].sort());
+      ["BASELINE-6A", "CONTI-DOIGTS-01", "FORCE-01", "MOBILITÉ-03", "RESI-02", "VOIE-CONTI-01", "VOIE-INTER-01", "VOIE-PROJET-6A", "VOIE-RESI-02", "VOIE-TECH-01"].sort());
+    // Keys of the first version never change: past séances keep pointing at them.
+    for (const key of ["baseline-6a", "voie-conti-01", "voie-resi-01", "voie-tech-01", "voie-projet-6a", "force-01", "resi-02", "mobilite-03"]) {
+      expect(ROAD_SESSION_BY_KEY.has(key)).toBe(true);
+    }
     expect(new Set(ROAD_SESSIONS.map((s) => s.key)).size).toBe(ROAD_SESSIONS.length);
   });
 
@@ -54,15 +60,27 @@ describe("Road to 6A séances", () => {
       expect(minutes, `${s.key} level ${level}`).toBeGreaterThanOrEqual(s.range[0]);
       expect(minutes, `${s.key} level ${level}`).toBeLessThanOrEqual(s.range[1]);
     }
-    // The spec's lengths: route séances 75–90, technique 60–75, home about 60.
-    for (const key of ["voie-conti-01", "voie-resi-01", "voie-projet-6a", "baseline-6a"]) expect(ROAD_SESSION_BY_KEY.get(key)!.range).toEqual([75, 90]);
-    expect(ROAD_SESSION_BY_KEY.get("voie-tech-01")!.range).toEqual([60, 75]);
+    // Route séances stay within 90 minutes; home séances are short (45 at most), mobility an add-on.
+    for (const s of ROAD_SESSIONS) expect(s.range[1]).toBeLessThanOrEqual(s.place === "HOME" ? 45 : 90);
+    expect(ROAD_SESSION_BY_KEY.get("mobilite-03")!.range[1]).toBeLessThanOrEqual(22);
   });
 
-  it("keeps hard four-by-four style work out of the first level: no double laps before level 3", () => {
-    const resi = ROAD_SESSION_BY_KEY.get("voie-resi-01")!;
-    expect(itemsAt(resi, 1).map((x) => x.item.id)).not.toContain("double-laps");
-    expect(itemsAt(resi, 3).map((x) => x.item.id)).toContain("double-laps");
+  it("keeps the qualities apart: aerobic intervals never near failure, linked laps only in the résistance séance", () => {
+    const inter = ROAD_SESSION_BY_KEY.get("voie-resi-01")!;
+    const resi = ROAD_SESSION_BY_KEY.get("voie-resi-02")!;
+    for (const level of LEVELS) {
+      expect(itemsAt(inter, level).map((x) => x.item.id)).not.toContain("double-laps");
+      expect(itemsAt(resi, level).map((x) => x.item.id)).toContain("double-laps");
+    }
+    expect(inter).toMatchObject({ category: "INTERMITTENT", load: "MODERATE" });
+    expect(resi).toMatchObject({ category: "RESI", load: "HARD" });
+    for (const key of ["voie-conti-01", "conti-doigts-01"]) expect(ROAD_SESSION_BY_KEY.get(key)).toMatchObject({ category: "CONTI", fingers: false });
+  });
+
+  it("ends every wall séance with continuity laps", () => {
+    for (const s of ROAD_SESSIONS.filter((x) => x.place === "ROUTE_GYM" && x.key !== "voie-tech-01" && x.key !== "baseline-6a")) {
+      expect(itemsAt(s, 1).map((x) => x.item.id), s.key).toContain("conti-blocks");
+    }
   });
 
   it("uses only home equipment on home séances and no hangboard, campus board or home wall", () => {
@@ -80,13 +98,32 @@ describe("Road to 6A séances", () => {
     }
   });
 
-  it("works RESI-02 as the spec's 7 s / 3 s intermittents on 20 mm, 2 × 6 per hand to start", () => {
+  it("works RESI-02 as real 7 s / 3 s intermittents on 20 mm, 3 sets of 6 per hand to start, timed rep by rep", () => {
     const rows = roadExerciseRows(ROAD_SESSION_BY_KEY.get("resi-02")!, 1, { locale: "fr", hipStage: 2, equipment: ALL_EQUIPMENT });
-    const rep = rows.find((r) => r.instructions.key.endsWith(":" + rows.findIndex((x) => x.name.startsWith("No-hang intermittent"))))!;
-    expect(rep.target_sets).toBe(2);
-    expect(rep.target_reps).toBe(6);
+    const rep = rows.find((r) => r.name.startsWith("No-hang intermittent"))!;
+    expect(rep).toMatchObject({ modality: "INTERVALS", target_sets: 3, target_reps: 6, target_seconds: 7, method_id: "repeaters" });
     expect(rep.instructions.edgeMm).toBe(20);
     expect(rep.instructions.perHand).toBe(true);
+    // The timer runs 6 × (7 s on, 3 s off), never one 60 s hang.
+    const plan = timerPlan({ modality: rep.modality, targetSeconds: rep.target_seconds, targetReps: rep.target_reps })!;
+    expect(plan.phases.filter((p) => p.kind === "work").map((p) => p.seconds)).toEqual([7, 7, 7, 7, 7, 7]);
+    expect(plan.phases.filter((p) => p.kind === "recover").map((p) => p.seconds)).toEqual([3, 3, 3, 3, 3]);
+    // One-hand sets are planned per hand: both hands count.
+    expect(plannedSetCount({ targetSets: 3, instructions: rep.instructions })).toBe(6);
+    expect(plannedSetCount({ targetSets: 3, instructions: { ...rep.instructions, perHand: undefined } })).toBe(3);
+  });
+
+  it("times the home aerobic no-hang as long 7 s / 3 s blocks at a light load", () => {
+    const rows = roadExerciseRows(ROAD_SESSION_BY_KEY.get("conti-doigts-01")!, 1, { locale: "en", hipStage: 2, equipment: ALL_EQUIPMENT });
+    const block = rows.find((r) => r.name.startsWith("Light, long no-hang"))!;
+    expect(block).toMatchObject({ modality: "INTERVALS", target_sets: 3, target_reps: 24, target_seconds: 7 });
+    expect(block.instructions.steps.map((x) => x.en).join(" ")).toMatch(/30–40% of your MAX10/);
+  });
+
+  it("files finger work under its Atlas method and the antagonists under strength and conditioning", () => {
+    const rows = roadExerciseRows(ROAD_SESSION_BY_KEY.get("force-01")!, 1, { locale: "en", hipStage: 2, equipment: ALL_EQUIPMENT });
+    expect(rows.filter((r) => r.name.includes("no-hang")).every((r) => r.method_id === "max-hangs")).toBe(true);
+    expect(rows.find((r) => r.name.startsWith("Controlled pull-ups"))!.method_id).toBe("strength-conditioning");
   });
 });
 
@@ -118,13 +155,13 @@ describe("Road to 6A rows", () => {
     expect(names.some((n) => n.startsWith("Tractions contrôlées"))).toBe(false);
     expect(names).toContain(AWAY_EXERCISE_BY_ID.get("band-overhead-pulldown")!.name.fr);
     expect(rows.find((r) => r.name === AWAY_EXERCISE_BY_ID.get("band-overhead-pulldown")!.name.fr)!.instructions.adaptation?.fr).toMatch(/Tractions/);
-    expect(missingEquipment(force, ["NO_HANG", "EDGE_20", "BANDS"])).toEqual(expect.arrayContaining(["PULL_UP_BAR", "PULLEY", "DIP_BARS"]));
+    expect(missingEquipment(force, ["NO_HANG", "EDGE_20", "BANDS"])).toEqual(expect.arrayContaining(["PULL_UP_BAR", "DIP_BARS"]));
     expect(missingEquipment(force, ALL_EQUIPMENT)).toEqual([]);
   });
 
   it("keeps a no-hang without the device, with what to do instead", () => {
     const rows = roadExerciseRows(force, 1, { locale: "en", hipStage: 2, equipment: [] });
-    const nohang = rows.find((r) => r.name.startsWith("No-hang"))!;
+    const nohang = rows.find((r) => r.name.toLowerCase().includes("no-hang"))!;
     expect(nohang.instructions.adaptation?.en).toMatch(/skip this exercise/);
   });
 
@@ -168,7 +205,7 @@ describe("Road to 6A level rule", () => {
 });
 
 describe("Road to 6A recovery", () => {
-  const resi = ROAD_SESSION_BY_KEY.get("voie-resi-01")!;
+  const resi = ROAD_SESSION_BY_KEY.get("voie-resi-02")!;
   const conti = ROAD_SESSION_BY_KEY.get("voie-conti-01")!;
 
   it("never stacks hard finger days", () => {
@@ -179,6 +216,7 @@ describe("Road to 6A recovery", () => {
 
   it("leaves light and moderate séances alone and swaps hard ones when the load ratio is high", () => {
     expect(roadRecovery(conti, [{ date: "2026-12-07", strain: "HARD", fingers: true }], "2026-12-08").status).toBe("OK");
+    expect(roadRecovery(ROAD_SESSION_BY_KEY.get("voie-resi-01")!, [{ date: "2026-12-07", strain: "HARD", fingers: true }], "2026-12-08").status).toBe("OK");
     expect(roadRecovery(resi, [], "2026-12-08", 1.4).reason).toBe("LOAD_HIGH");
     expect(roadRecovery(resi, [], "2026-12-08", 1.1).status).toBe("OK");
   });
@@ -190,15 +228,37 @@ describe("Road to 6A recovery", () => {
 });
 
 describe("Road to 6A programme", () => {
-  it("covers 12 weeks in both configurations, in the spec's phases", () => {
+  it("covers 12 weeks in both configurations, in the revised phases", () => {
     expect(ROAD_PHASES.reduce((s, p) => s + p.weeks, 0)).toBe(ROAD_WEEKS);
     for (const id of Object.values(ROAD_PROGRAMME_IDS)) expect(catalogueWeeks(catalogueProgramme(id)!)).toBe(12);
-    expect(roadPhaseAt(1).phase.name.en).toBe("Start");
-    expect(roadPhaseAt(4).phase.name.en).toBe("Rebuild");
-    expect(roadPhaseAt(6).phase.name.en).toBe("Power endurance");
+    expect(roadPhaseAt(1).phase.name.en).toBe("Assessment");
+    expect(roadPhaseAt(4).phase.name.en).toBe("Aerobic base");
+    expect(roadPhaseAt(6).phase.name.en).toBe("Aerobic power");
     expect(roadPhaseAt(8).phase.kind).toBe("DELOAD");
-    expect(roadPhaseAt(10).phase.name.en).toBe("Transfer");
+    expect(roadPhaseAt(10).phase.name.en).toBe("Power endurance and transfer");
     expect(roadPhaseAt(12).phase.kind).toBe("PERFORMANCE");
+  });
+
+  it("works continuity every week, résistance only from week 9, and tests in weeks 1 and 8", () => {
+    const conti = new Set(["voie-conti-01", "conti-doigts-01"]);
+    for (const config of ["A", "B"] as const) for (let w = 1; w <= 12; w++) {
+      const keys = roadWeekSlots(w, config).filter((s) => !s.optional).map((s) => s.key);
+      expect(keys.some((k) => conti.has(k)) || keys.some((k) => k !== "voie-tech-01" && k !== "baseline-6a" && ROAD_SESSION_BY_KEY.get(k)!.place === "ROUTE_GYM"), `${config} week ${w}`).toBe(true);
+      expect(keys.includes("voie-resi-02"), `${config} week ${w}`).toBe(w >= 9 && w <= 11 && (config === "B" || w !== 10));
+      if (w === 1 || w === 8) expect(keys).toContain("baseline-6a");
+    }
+    // In A, a home continuity séance every week but the last.
+    for (let w = 1; w <= 12; w++) expect(roadWeekSlots(w, "A").some((s) => s.key === "conti-doigts-01")).toBe(true);
+  });
+
+  it("knows a plan copied before the revision from a current one", () => {
+    for (const config of ["A", "B"] as const) {
+      const plan = cataloguePlan(ROAD_PROGRAMMES[config === "A" ? 0 : 1], "fr");
+      expect(roadPlanIsCurrent(plan, config)).toBe(true);
+      const old = { ...plan, phases: plan.phases!.map((p, i) => i === 1 ? { ...p, sessions: p.sessions.map((s) => ({ ...s, sessionRef: "r6a:mobilite-03:1" })) } : p) };
+      expect(roadPlanIsCurrent(old, config)).toBe(false);
+      expect(roadPlanIsCurrent({ ...plan, phases: plan.phases!.slice(0, 6) }, config)).toBe(false);
+    }
   });
 
   it("has one climbing séance a week in A and two in B, and starts with the baseline", () => {
@@ -301,19 +361,20 @@ describe("Road to 6A next séance", () => {
   const base = { config: "A" as const, week: 2, weekday: 0, doneThisWeek: [], history: [], recent: [], today: "2026-12-07" };
 
   it("offers the first planned séance not done yet this week", () => {
-    expect(nextSession(base)?.key).toBe("mobilite-03");
-    expect(nextSession({ ...base, doneThisWeek: ["mobilite-03"], weekday: 1 })?.key).toBe("force-01");
-    expect(nextSession({ ...base, doneThisWeek: ["mobilite-03", "force-01", "voie-conti-01"] })).toBeNull();
+    expect(nextSession(base)?.key).toBe("force-01");
+    expect(nextSession({ ...base, doneThisWeek: ["force-01"], weekday: 1 })?.key).toBe("conti-doigts-01");
+    // The optional second home séance is never required.
+    expect(nextSession({ ...base, doneThisWeek: ["force-01", "conti-doigts-01", "mobilite-03", "voie-conti-01"] })).toBeNull();
   });
 
   it("replaces a hard séance after a hard finger day, with the reason", () => {
-    const next = nextSession({ ...base, week: 6, weekday: 2, doneThisWeek: ["mobilite-03"], today: "2026-12-09",
-      recent: [{ date: "2026-12-08", strain: "HARD", fingers: true }] });
+    const next = nextSession({ ...base, week: 6, weekday: 3, doneThisWeek: ["force-01", "conti-doigts-01", "mobilite-03"], today: "2026-12-10",
+      recent: [{ date: "2026-12-09", strain: "HARD", fingers: true }] });
     expect(next).toMatchObject({ key: "mobilite-03", swappedFrom: "resi-02", recovery: "HARD_FINGERS_YESTERDAY" });
   });
 
   it("holds the level until the séances have opened it", () => {
-    const next = nextSession({ ...base, week: 6, weekday: 5, doneThisWeek: ["mobilite-03", "resi-02"], today: "2026-12-12" });
+    const next = nextSession({ ...base, week: 6, weekday: 5, doneThisWeek: ["force-01", "conti-doigts-01", "mobilite-03", "resi-02"], today: "2026-12-12" });
     expect(next).toMatchObject({ key: "voie-resi-01", level: 1, held: true });
   });
 });
@@ -325,9 +386,29 @@ describe("Road to 6A limiting factor", () => {
     expect(rankLimiters({ ...empty, attempts: [a("d", "s", "6a", "ATTEMPT", { stopReason: "PUMP", reachedPct: 60 })] })).toEqual([]);
   });
 
-  it("points at résistance when stops are pump-driven mid-route", () => {
+  it("points at résistance when stops are pump-driven mid-route near the goal and easier routes are fine", () => {
+    const attempts = [
+      ...[50, 60, 66].map((pct) => a("d", "s", "6a", "ATTEMPT", { stopReason: "PUMP", reachedPct: pct, pump: 9 })),
+      a("d", "s", "5a", "FLASH", { pump: 2 }),
+    ];
+    expect(rankLimiters({ ...empty, attempts, targetGrade: "6a" })[0].factor).toBe("RESI");
+  });
+
+  it("points at continuity when pump stops or runs high on routes two grades below the goal", () => {
+    const attempts = [
+      a("d", "s", "6a", "ATTEMPT", { stopReason: "PUMP", reachedPct: 60, pump: 9 }),
+      a("d", "s", "5a", "ATTEMPT", { stopReason: "PUMP", reachedPct: 70, pump: 8 }),
+      a("d", "s", "5a+", "FLASH", { pump: 6 }),
+      a("d", "s", "5b", "FLASH", { pump: 6 }),
+    ];
+    const ranked = rankLimiters({ ...empty, attempts, targetGrade: "6a" });
+    expect(ranked[0].factor).toBe("CONTI");
+    expect(ranked[0].evidence).toMatchObject({ pumpStopsEasy: 1, pumpedEasy: 2 });
+  });
+
+  it("without a goal grade, counts a mid-route pump stop for continuity and résistance alike, continuity first", () => {
     const attempts = [50, 60, 66].map((pct) => a("d", "s", "6a", "ATTEMPT", { stopReason: "PUMP", reachedPct: pct, pump: 9 }));
-    expect(rankLimiters({ ...empty, attempts })[0].factor).toBe("RESI");
+    expect(rankLimiters({ ...empty, attempts }).slice(0, 2).map((x) => x.factor)).toEqual(["CONTI", "RESI"]);
   });
 
   it("points at finger strength when fingers open with little pump", () => {
@@ -351,50 +432,43 @@ describe("Road to 6A progress in the week", () => {
     ({ key, level: 1 as const, date, rpe: 5, pain: 0, status: "COMPLETED" as const, scheduled: false, ...extra });
 
   it("marks the week's slots done or planned, in slot order, and counts what was planned so far", () => {
-    // Starts Monday 2 Nov; today Wednesday 18 Nov = week 3 (Reconstruction, A: Mon mobility, Wed force, Sat conti).
+    // Starts Monday 2 Nov; today Wednesday 18 Nov = week 3 (aerobic base, A: Mon force, Wed CONTI-DOIGTS + mobility, Thu optional CONTI-DOIGTS, Sat conti).
     const p = roadProgress({
       startsOn: "2026-11-02", today: "2026-11-18", config: "A",
-      history: [done("mobilite-03", "2026-11-16"), { ...done("voie-conti-01", "2026-11-21"), scheduled: true }, done("baseline-6a", "2026-11-07")],
+      history: [done("force-01", "2026-11-16"), { ...done("voie-conti-01", "2026-11-21"), scheduled: true }, done("baseline-6a", "2026-11-07")],
     });
     expect(p.weekday).toBe(2);
-    expect(p.weekStatus).toEqual(["DONE", "TODO", "PLANNED"]);
-    expect(p.doneThisWeek).toEqual(["mobilite-03"]);
+    expect(p.weekStatus).toEqual(["DONE", "TODO", "TODO", "TODO", "PLANNED"]);
+    expect(p.doneThisWeek).toEqual(["force-01"]);
     expect(p.doneSinceStart).toBe(2);
-    // Weeks 1 and 2: 3 slots each; week 3: Monday only (before Wednesday).
-    expect(p.plannedSoFar).toBe(7);
+    // Weeks 1 and 2: 4 required slots each; week 3: Monday only (before Wednesday).
+    expect(p.plannedSoFar).toBe(9);
   });
 
   it("shows missed séances: this week's past days and the past weeks, and extra séances", () => {
-    // Today Thursday 19 Nov (week 3, A: Mon mobility, Wed force, Sat conti). Week 2: only the conti was done.
-    const p = roadProgress({
-      startsOn: "2026-11-02", today: "2026-11-19", config: "A",
-      history: [
-        done("voie-conti-01", "2026-11-14"),
-        done("baseline-6a", "2026-11-07"), done("mobilite-03", "2026-11-02"), done("force-01", "2026-11-04"),
-        done("mobilite-03", "2026-11-16"), done("voie-tech-01", "2026-11-16"),
-      ],
-    });
-    expect(p.weekStatus).toEqual(["DONE", "MISSED", "TODO"]);
-    expect(p.missed).toEqual([{ week: 3, keys: ["force-01"] }, { week: 2, keys: ["mobilite-03", "force-01"] }]);
-    expect(p.missedCount).toBe(3);
+    // Today Thursday 19 Nov (week 3). Week 1 complete; week 2: only the conti was done; week 3: force, plus technique.
+    const p = roadProgress({ startsOn: "2026-11-02", today: "2026-11-19", config: "A", history: missedHistory });
+    expect(p.weekStatus).toEqual(["DONE", "MISSED", "MISSED", "TODO", "TODO"]);
+    expect(p.missed).toEqual([{ week: 3, keys: ["conti-doigts-01", "mobilite-03"] }, { week: 2, keys: ["force-01", "conti-doigts-01", "mobilite-03"] }]);
+    expect(p.missedCount).toBe(5);
     expect(p.extraThisWeek).toEqual(["voie-tech-01"]);
-    // Monday 16 Nov: one séance planned, two done.
+    // Monday 16 Nov: one séance planned, two done; Wednesday: a home séance and its mobility.
     expect(p.days[0]).toEqual({ day: 0, date: "2026-11-16", planned: 1, done: 2 });
-    expect(p.days[2]).toMatchObject({ date: "2026-11-18", planned: 1, done: 0 });
+    expect(p.days[2]).toMatchObject({ date: "2026-11-18", planned: 2, done: 0 });
   });
 
   const missedHistory = [
+    done("baseline-6a", "2026-11-07"), done("force-01", "2026-11-02"), done("conti-doigts-01", "2026-11-04"), done("mobilite-03", "2026-11-04"),
     done("voie-conti-01", "2026-11-14"),
-    done("baseline-6a", "2026-11-07"), done("mobilite-03", "2026-11-02"), done("force-01", "2026-11-04"),
-    done("mobilite-03", "2026-11-16"), done("voie-tech-01", "2026-11-16"),
+    done("force-01", "2026-11-16"), done("voie-tech-01", "2026-11-16"),
   ];
 
   it("a missed séance planned again on a later day reads as rescheduled, not missed", () => {
-    const history = [...missedHistory, { ...done("force-01", "2026-11-20"), scheduled: true }, { ...done("mobilite-03", "2026-11-22"), scheduled: true }];
+    const history = [...missedHistory, { ...done("mobilite-03", "2026-11-20"), scheduled: true }, { ...done("force-01", "2026-11-22"), scheduled: true }];
     const p = roadProgress({ startsOn: "2026-11-02", today: "2026-11-19", config: "A", history });
-    expect(p.weekStatus).toEqual(["DONE", "RESCHEDULED", "TODO"]);
-    expect(p.rescheduled).toEqual([{ week: 3, key: "force-01", date: "2026-11-20" }, { week: 2, key: "mobilite-03", date: "2026-11-22" }]);
-    expect(p.missed).toEqual([{ week: 2, keys: ["force-01"] }]);
+    expect(p.weekStatus).toEqual(["DONE", "MISSED", "RESCHEDULED", "TODO", "TODO"]);
+    expect(p.rescheduled).toEqual([{ week: 3, key: "mobilite-03", date: "2026-11-20" }, { week: 2, key: "force-01", date: "2026-11-22" }]);
+    expect(p.missed).toEqual([{ week: 3, keys: ["conti-doigts-01"] }, { week: 2, keys: ["conti-doigts-01", "mobilite-03"] }]);
   });
 
   it("plans missed séances again on free days, one a day, never next to another hard day", () => {
@@ -403,13 +477,12 @@ describe("Road to 6A progress in the week", () => {
     const r = rescheduleMissed({ startsOn: "2026-11-02", today, config: "A", progress: p, history: missedHistory });
     const dates = r.placed.map((x) => x.date);
     expect(new Set(dates).size).toBe(dates.length);
-    expect(r.placed.map((x) => x.key).sort()).toEqual(["force-01", "force-01", "mobilite-03"]);
+    expect(r.placed.map((x) => x.key).sort()).toEqual(["conti-doigts-01", "conti-doigts-01", "mobilite-03", "mobilite-03"]);
     // Saturday 21 holds the conti still to do: nothing lands there.
     expect(dates).not.toContain("2026-11-21");
-    const hard = r.placed.filter((x) => x.key === "force-01").map((x) => Date.parse(x.date) / 86_400_000).sort((a, b) => a - b);
-    expect(hard[1] - hard[0]).toBeGreaterThan(1);
-    expect(r.placed[0]).toEqual({ key: "force-01", date: "2026-11-19", week: 3 });
-    expect(r.unplaced).toEqual([]);
+    expect(r.placed[0]).toEqual({ key: "conti-doigts-01", date: "2026-11-19", week: 3 });
+    // The missed force séance finds no day that is not next to Monday's force: the programme carries on without it.
+    expect(r.unplaced).toEqual(["force-01"]);
     // Once they are planned, nothing is left to reschedule.
     const after = [...missedHistory, ...r.placed.map((x) => ({ ...done(x.key, x.date), scheduled: true }))];
     const p2 = roadProgress({ startsOn: "2026-11-02", today, config: "A", history: after });
@@ -425,7 +498,7 @@ describe("Road to 6A progress in the week", () => {
   it("counts hard séances on consecutive days and painful séances", () => {
     const p = roadProgress({
       startsOn: "2026-11-02", today: "2026-11-18", config: "A",
-      history: [done("force-01", "2026-11-10"), done("voie-resi-01", "2026-11-11", { pain: 4 }), done("mobilite-03", "2026-11-12")],
+      history: [done("force-01", "2026-11-10"), done("resi-02", "2026-11-11", { pain: 4 }), done("mobilite-03", "2026-11-12")],
     });
     expect(p.stackedHardDays).toBe(1);
     expect(p.painfulSessions).toBe(1);

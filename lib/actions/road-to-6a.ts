@@ -47,7 +47,7 @@ export async function startRoadToSixA(input: unknown): Promise<Result> {
   const { data: active } = await viewer.supabase.from("goal_milestones").select("id")
     .eq("kind", "ROAD_TO_6A").neq("status", "ABANDONED").limit(1).maybeSingle();
   if (active) return { ok: false, error: "exists" };
-  const followed = await followCatalogueProgramme(ROAD_PROGRAMME_IDS[v.config], v.startsOn);
+  const followed = await followCatalogueProgramme(ROAD_PROGRAMME_IDS[v.config], v.startsOn, true);
   if (!followed.ok) return { ok: false, error: followed.error };
   const { error } = await viewer.supabase.from("goal_milestones").insert({
     user_id: viewer.userId, kind: "ROAD_TO_6A", name: "Road to 6A", discipline: "ROUTE", grade: "6a", style: "AUTOBELAY",
@@ -63,12 +63,44 @@ export async function startRoadToSixA(input: unknown): Promise<Result> {
 export async function setRoadConfig(config: "A" | "B", today: string): Promise<Result> {
   const viewer = await requireViewer();
   if ((config !== "A" && config !== "B") || !z.iso.date().safeParse(today).success) return { ok: false, error: "invalid" };
-  const followed = await followCatalogueProgramme(ROAD_PROGRAMME_IDS[config], today);
+  const { data: goal } = await viewer.supabase.from("goal_milestones").select("starts_on")
+    .eq("kind", "ROAD_TO_6A").neq("status", "ABANDONED").limit(1).maybeSingle();
+  // The programme keeps counting its weeks from the goal's start, not from the switch.
+  const followed = await followCatalogueProgramme(ROAD_PROGRAMME_IDS[config], goal?.starts_on ?? today, true);
   if (!followed.ok) return { ok: false, error: followed.error };
   const { error } = await viewer.supabase.from("goal_milestones").update({ plan_id: followed.id })
     .eq("kind", "ROAD_TO_6A").neq("status", "ABANDONED");
   if (error) return { ok: false, error: "unknown" };
   revalidateRoad();
+  return { ok: true };
+}
+
+const restartSchema = z.object({ startsOn: z.iso.date() }).strict();
+
+/**
+ * Starts the current goal again from week 1 with the revised programme: the
+ * goal in progress is closed (abandoned, with a note saying why) and a new one
+ * starts with the same gyms and configuration. Past séances and route lines
+ * stay in the history; only the programme's week count starts again.
+ */
+export async function restartRoadToSixA(input: unknown): Promise<Result> {
+  const viewer = await requireViewer();
+  const parsed = restartSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const state = await loadRoadState(viewer.supabase, parsed.data.startsOn);
+  if (!state) return { ok: false, error: "invalid" };
+  const m = state.milestone;
+  const { data: before } = await viewer.supabase.from("goal_milestones").select("notes").eq("id", m.id).maybeSingle();
+  const notes = before?.notes ?? "";
+  const { error } = await viewer.supabase.from("goal_milestones")
+    .update({ status: "ABANDONED", notes: ((notes ? notes + "\n" : "") + "Restarted with the revised Road to 6A programme.").slice(-1000) }).eq("id", m.id);
+  if (error) return { ok: false, error: "unknown" };
+  const started = await startRoadToSixA({ primaryGymId: m.primaryGymId, secondaryGymId: m.secondaryGymId, startsOn: parsed.data.startsOn, config: state.config });
+  if (!started.ok) {
+    // Put the previous goal back rather than leave the climber without one.
+    await viewer.supabase.from("goal_milestones").update({ status: m.status, notes }).eq("id", m.id);
+    return started;
+  }
   return { ok: true };
 }
 
