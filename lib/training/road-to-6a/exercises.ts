@@ -284,13 +284,13 @@ export const ROAD_EXERCISES: readonly RoadExercise[] = [
     steps: [
       L("Pars bras tendus, épaules basses (pas suspendu « dans les épaules »).", "Start with straight arms, shoulders down (not hanging in the shoulders)."),
       L("Monte jusqu’au menton à la barre, descends en 3 secondes.", "Pull until your chin is at the bar, lower in 3 seconds."),
-      L("Trop dur : un élastique sous les pieds ou les genoux pour t’aider.", "Too hard: a band under your feet or knees to assist."),
+      L("Trop dur : un élastique sous les pieds ou les genoux pour t’aider (la version du dessin).", "Too hard: a band under your feet or knees to assist (the version in the drawing)."),
     ],
     cue: L("Garde 2 répétitions en réserve à chaque série.", "Keep 2 reps in reserve every set."),
     safety: SHOULDER_SAFE,
   },
   {
-    id: "scap-pull-up", illustration: "passive-hang-feet", modality: "REPS", equipment: ["PULL_UP_BAR"], fallback: "prone-ytw",
+    id: "scap-pull-up", illustration: "scapular-pull-up", modality: "REPS", equipment: ["PULL_UP_BAR"], fallback: "prone-ytw",
     name: L("Tractions scapulaires", "Scapular pull-ups"),
     summary: L("Suspendu bras tendus, monter et descendre seulement avec les omoplates.", "Hanging with straight arms, move only the shoulder blades up and down."),
     steps: [

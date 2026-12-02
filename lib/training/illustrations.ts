@@ -62,6 +62,8 @@ export const ILLUSTRATION_SIZES = {
   "weighted-pull-up": [960, 670],
   // The last exercise of the Lattice block (Olivier, 2026-11-18): heel on a chair, hinge over the straight leg.
   "single-leg-good-morning": [960, 598],
+  // Generated in the same style for the exercise media audit (Olivier, 2026-12-02), checked against each exercise's steps.
+  "scapular-pull-up": [960, 720],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export type IllustrationId = keyof typeof ILLUSTRATION_SIZES;

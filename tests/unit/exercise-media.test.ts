@@ -23,8 +23,8 @@ const STILL_WITHOUT_PICTURE = {
     "skater-hops", "split-squat", "squat-jumps", "squat-to-stand",
   ],
   road: [
-    "autobelay-check", "baseline-laps", "double-laps", "easy-laps", "finger-warmup", "interval-laps", "project-attempts",
-    "pulley-row", "rest-shake", "same-route-compare", "silent-feet", "straight-arms", "warmup-laps",
+    "autobelay-check", "baseline-laps", "conti-blocks", "conti-probe", "double-laps", "easy-laps", "finger-warmup", "interval-laps",
+    "project-attempts", "rest-shake", "same-route-compare", "silent-feet", "straight-arms", "warmup-laps",
   ],
   templates: [
     "arc-blocks", "campus-ladders", "constraint-rounds", "cooldown", "easy-climbing-warmup", "finger-warmup", "four-by-four-sets",
@@ -65,7 +65,8 @@ describe("exercise pictures", () => {
     for (const t of hip) expect(snapshotOf(t).illustration).toBe(t.key.replace(/^hip:/, ""));
   });
 
-  it("never borrows another exercise's picture for the finger warm-up", () => {
+  it("never borrows another exercise's picture", () => {
     expect(ROAD_EXERCISE_BY_ID.get("finger-warmup")?.illustration).toBeUndefined();
+    expect(ROAD_EXERCISE_BY_ID.get("scap-pull-up")?.illustration).toBe("scapular-pull-up");
   });
 });
