@@ -93,6 +93,16 @@ export const ILLUSTRATION_SIZES = {
   "reverse-crunch": [960, 720],
   "rock-over-lunge": [960, 720],
   "side-lying-adductor": [960, 720],
+  "balance-reach": [960, 720],
+  "band-lockoff": [960, 720],
+  "burpees": [960, 720],
+  "eyes-closed-balance": [960, 720],
+  "finger-extensions": [960, 720],
+  "high-knee-hold": [960, 720],
+  "jumping-jacks": [960, 720],
+  "pancake": [960, 720],
+  "prone-towel-pulldown": [960, 720],
+  "skater-hops": [960, 720],
   "scapular-push-up": [960, 720],
 } as const satisfies Record<string, readonly [number, number]>;
 

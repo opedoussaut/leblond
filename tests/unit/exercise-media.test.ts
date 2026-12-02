@@ -14,13 +14,7 @@ import { EXECUTABLE_METHOD_IDS, snapshotOf, templateFor } from "@/lib/training/s
  */
 const STILL_WITHOUT_PICTURE = {
   away: [
-    "balance-reach", "band-lockoff",
-    "burpees", "eyes-closed-balance", "finger-extensions",
-    "high-knee-hold", "joint-circles", "jumping-jacks", "lateral-foot-placement",
-    "march-arm-swings", "pancake",
-    "prone-towel-pulldown",
-    "shadow-boxing",
-    "skater-hops", "squat-jumps",
+    "joint-circles", "lateral-foot-placement", "march-arm-swings", "shadow-boxing", "squat-jumps",
   ],
   road: [
     "autobelay-check", "baseline-laps", "conti-blocks", "conti-probe", "double-laps", "easy-laps", "finger-warmup", "interval-laps",

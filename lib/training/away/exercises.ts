@@ -271,7 +271,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: COMFORT,
   }),
   ex({
-    id: "high-knee-hold", modality: "REPS", perSide: true, tempo: 7, equipment: ["WALL"],
+    id: "high-knee-hold", modality: "REPS", perSide: true, tempo: 7, illustration: "high-knee-hold", equipment: ["WALL"],
     name: L("Genou haut sans appui", "Active high-knee hold"),
     summary: L("Gagner de la force tout en haut de l’amplitude : c’est elle qui monte le pied haut.",
       "Build strength at the very top of the range: that is what lifts a high foot."),
@@ -365,7 +365,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: L("Genou sensible : prends la version figure 4 sur le dos.", "Sensitive knee: use the supine figure-four."),
   }),
   ex({
-    id: "pancake", modality: "HOLD",
+    id: "pancake", modality: "HOLD", illustration: "pancake",
     name: L("Pancake actif", "Active pancake"),
     summary: L("Adducteurs et ischios ensemble, pour les grands écarts.", "Adductors and hamstrings together, for wide stems."),
     steps: [
@@ -520,7 +520,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: BAND_SAFE,
   }),
   ex({
-    id: "band-lockoff", modality: "HOLD", perSide: true, equipment: ["LONG_BAND"],
+    id: "band-lockoff", modality: "HOLD", perSide: true, illustration: "band-lockoff", equipment: ["LONG_BAND"],
     name: L("Blocage isométrique à l’élastique", "Band lock-off hold"),
     summary: L("Tenir un bras plié contre une forte tension : le blocage pour aller chercher la prise suivante.",
       "Hold a bent arm against strong tension: the lock-off that reaches the next hold."),
@@ -570,7 +570,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Petit mouvement, omoplates basses", "Small move, shoulder blades down"),
   }),
   ex({
-    id: "prone-towel-pulldown", modality: "REPS", tempo: 4,
+    id: "prone-towel-pulldown", modality: "REPS", tempo: 4, illustration: "prone-towel-pulldown",
     name: L("Tirage serviette à plat ventre", "Prone towel pull-down"),
     summary: L("Contracter les dorsaux en position de traction, sans barre.", "Squeeze the lats in a pull-up position, without a bar."),
     steps: [
@@ -617,7 +617,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: BAND_SAFE,
   }),
   ex({
-    id: "finger-extensions", modality: "REPS", tempo: 2, equipment: ["MINI_BAND"],
+    id: "finger-extensions", modality: "REPS", tempo: 2, illustration: "finger-extensions", equipment: ["MINI_BAND"],
     name: L("Extensions des doigts", "Finger extensions"),
     summary: L("Les extenseurs des doigts, pour l’équilibre de l’avant-bras. Ce n’est pas un entraînement de force des doigts.",
       "The finger extensors, for forearm balance. This is not finger strength training."),
@@ -867,7 +867,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: BAND_SAFE,
   }),
   ex({
-    id: "balance-reach", modality: "REPS", perSide: true, tempo: 5, equipment: ["BODYWEIGHT"],
+    id: "balance-reach", modality: "REPS", perSide: true, tempo: 5, illustration: "balance-reach", equipment: ["BODYWEIGHT"],
     name: L("Équilibre sur un pied, atteintes en étoile", "Single-leg star reach"),
     summary: L("Équilibre et contrôle du genou dans toutes les directions.", "Balance and knee control in every direction."),
     steps: [
@@ -878,7 +878,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Genou au-dessus du pied", "Knee over the foot"),
   }),
   ex({
-    id: "eyes-closed-balance", modality: "HOLD", perSide: true, equipment: ["WALL"],
+    id: "eyes-closed-balance", modality: "HOLD", perSide: true, illustration: "eyes-closed-balance", equipment: ["WALL"],
     name: L("Équilibre yeux fermés", "Eyes-closed balance"),
     summary: L("Proprioception de la cheville : le pied qui sent la prise.", "Ankle proprioception: the foot that feels the hold."),
     steps: [
@@ -891,7 +891,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
 
   /* ── Conditioning ───────────────────────────────────────────────────── */
   ex({
-    id: "jumping-jacks", modality: "TIME", equipment: ["BODYWEIGHT"],
+    id: "jumping-jacks", modality: "TIME", illustration: "jumping-jacks", equipment: ["BODYWEIGHT"],
     name: L("Jumping jacks", "Jumping jacks"),
     summary: L("Monter le cœur, tout le corps.", "Raise the heart rate, whole body."),
     steps: [
@@ -924,7 +924,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Explosif, réception douce", "Explosive, soft landing"),
   }),
   ex({
-    id: "skater-hops", modality: "REPS", perSide: true, tempo: 2, equipment: ["BODYWEIGHT"],
+    id: "skater-hops", modality: "REPS", perSide: true, tempo: 2, illustration: "skater-hops", equipment: ["BODYWEIGHT"],
     name: L("Sauts de patineur", "Skater hops"),
     summary: L("Puissance latérale et réception sur un pied.", "Lateral power and single-leg landing."),
     steps: [
@@ -935,7 +935,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Réception tenue", "Stick the landing"),
   }),
   ex({
-    id: "burpees", modality: "REPS", tempo: 5, equipment: ["FLOOR"],
+    id: "burpees", modality: "REPS", tempo: 5, illustration: "burpees", equipment: ["FLOOR"],
     name: L("Burpees", "Burpees"),
     summary: L("Tout le corps, de la planche à la position debout.", "Whole body, from plank to standing."),
     steps: [
