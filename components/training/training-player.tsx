@@ -14,7 +14,7 @@ import { roadDictionary } from "@/lib/i18n/road-to-6a";
 import { coachSessionsDictionary } from "@/lib/i18n/coach-sessions";
 import { demoUrl, musclewikiUrl } from "@/lib/training/coach-sessions";
 import {
-  activeSeconds, formatClock, pick, restRemaining,
+  activeSeconds, formatClock, pick, plannedSetCount, restRemaining,
   type SaveSetInput, type TrainingExercise, type TrainingSession, type TrainingSet,
 } from "@/lib/training/sessions";
 import { buttonClass, dangerLinkClass, linkClass, toggleClass } from "@/components/ui/button";
@@ -229,7 +229,8 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   function nextExercise() {
     if (!current) return;
     const done = current.sets.filter((s) => s.completed).length;
-    settle(done === 0 ? "SKIPPED" : current.targetSets && done < current.targetSets ? "MODIFIED" : "DONE");
+    const target = plannedSetCount(current);
+    settle(done === 0 ? "SKIPPED" : target && done < target ? "MODIFIED" : "DONE");
   }
 
   /** Starts a rest (from a tap, so the phone may beep): pips for its last 3 seconds, then a beep. */
@@ -267,7 +268,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   if (!current) return <p className="text-sm text-ink-2">{t.noSets}</p>;
   const isTime = current.modality === "TIME" || current.modality === "FREE";
   const targetLine = [
-    current.targetSets ? `${current.targetSets} ${current.targetSets > 1 ? t.sets : t.set.toLowerCase()}` : null,
+    current.targetSets ? `${current.targetSets} ${current.targetSets > 1 ? t.sets : t.set.toLowerCase()}${current.instructions.perHand ? " " + roadDictionary(locale).perHand : ""}` : null,
     current.targetReps ? `${current.targetReps} ${current.modality === "ROUTES" ? "×" : t.reps}` : null,
     current.targetSeconds ? (isTime ? `${Math.round(current.targetSeconds / 60)} ${t.minutesShort}` : `${current.targetSeconds} ${t.seconds}`) : null,
     current.restSeconds ? `${t.rest} ${formatClock(current.restSeconds)}` : null,
@@ -363,7 +364,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
       </div> : null}
 
       <div className="mt-5 border-t border-line pt-5">
-        <h3 className="text-sm font-bold">{t.set} {nextSetIndex}{current.targetSets ? ` / ${current.targetSets}` : ""}</h3>
+        <h3 className="text-sm font-bold">{t.set} {current.instructions.perHand ? Math.ceil(nextSetIndex / 2) : nextSetIndex}{current.targetSets ? ` / ${current.targetSets}` : ""}</h3>
         {/* Holds, hangs, stretches, repeaters, timed blocks: a timer that beeps. New for every set. */}
         <EffortTimer key={current.id + ":" + nextSetIndex} locale={locale} exercise={current} sound={sound} />
         {mob ? <MobilitySetLogger key={current.id} locale={locale} exercise={current} onLog={logSet} />
