@@ -2,6 +2,7 @@ import type { Localized } from "./catalogue";
 import { METHODS_FOR_PLANS } from "./catalogue";
 import { EXERCISE_BY_ID, HIP_METHOD_ID, LEVEL_SESSIONS } from "./hip-mobility/content";
 import type { MobilitySnapshot } from "./hip-mobility/prescription";
+import { isIllustration, type IllustrationId } from "./illustrations";
 
 /**
  * Executable exercise templates for each Atlas method.
@@ -31,6 +32,8 @@ export type ExerciseTemplate = {
   steps: readonly Localized[];
   safety?: Localized;
   adaptation?: Localized;
+  /** One of LEBLOND's drawings (lib/training/illustrations.ts), only when it shows exactly what the steps say. */
+  illustration?: IllustrationId;
 };
 
 export type ExerciseSnapshot = {
@@ -51,7 +54,7 @@ export type ExerciseSnapshot = {
   edgeMm?: number;
   /** Coach sessions only: an illustrated demo on an approved site (see DEMO_HOSTS). */
   demo?: { label: string; url: string };
-  /** Coach sessions only: one of LEBLOND's own drawings (lib/training/illustrations.ts). */
+  /** One of LEBLOND's own drawings (lib/training/illustrations.ts). */
   illustration?: string;
   /** Road to 6A séances only: sets are done per hand, the set logger asks which one. */
   perHand?: boolean;
@@ -209,18 +212,18 @@ const MAIN: Record<string, readonly ExerciseTemplate[]> = {
       adaptation: loc("Alternative : mouvements dynamiques sur pan, pieds posés.", "Alternative: feet-on dynamic moves on a board.") }),
   ],
   "strength-conditioning": [
-    ex({ key: "pull-ups", block: "MAIN", methodId: "strength-conditioning", name: loc("Tractions", "Pull-ups"),
+    ex({ key: "pull-ups", block: "MAIN", methodId: "strength-conditioning", name: loc("Tractions", "Pull-ups"), illustration: "easy-pull-up",
       modality: "REPS", targetSets: 3, targetReps: 6, restSeconds: 120,
       intensity: loc("2 répétitions en réserve", "2 reps in reserve"),
       summary: loc("Tractions strictes, amplitude complète.", "Strict pull-ups, full range."),
       steps: [loc("Bras tendus en bas, menton au-dessus de la barre.", "Straight arms at the bottom, chin over the bar."),
-        loc("Élastique si besoin.", "Use a band if needed.")] }),
+        loc("Élastique sous les pieds si besoin (la version montrée sur le dessin).", "A band under your feet if needed (the version in the drawing).")] }),
     ex({ key: "push-ups", block: "MAIN", methodId: "strength-conditioning", name: loc("Pompes", "Push-ups"),
       modality: "REPS", targetSets: 3, targetReps: 10, restSeconds: 90,
       intensity: loc("2 répétitions en réserve", "2 reps in reserve"),
       summary: loc("Équilibre agoniste/antagoniste des épaules.", "Balance shoulder pushing and pulling."),
       steps: [loc("Corps gainé, coudes à 45°.", "Braced body, elbows at 45°.")] }),
-    ex({ key: "dips", block: "MAIN", methodId: "strength-conditioning", name: loc("Dips", "Dips"),
+    ex({ key: "dips", block: "MAIN", methodId: "strength-conditioning", name: loc("Dips", "Dips"), illustration: "parallel-bar-dips",
       modality: "REPS", targetSets: 3, targetReps: 6, restSeconds: 120,
       intensity: loc("2 répétitions en réserve", "2 reps in reserve"),
       summary: loc("Poussée verticale, utile pour les rétablissements.", "Vertical pushing, useful for mantles."),
@@ -240,10 +243,10 @@ const MAIN: Record<string, readonly ExerciseTemplate[]> = {
       summary: loc("À quatre pattes, genoux écartés, recule doucement le bassin.", "On all fours, knees wide, gently sit the hips back."),
       steps: [loc("Respire lentement ; relâche un peu plus à chaque expiration.", "Breathe slowly; relax a little further on each exhale.")],
       safety: loc("Arrête si ça pince ou fait mal ; pas d’à-coups.", "Stop if it pinches or hurts; no bouncing.") }),
-    ex({ key: "deep-squat", block: "MAIN", methodId: "mobility", name: loc("Squat profond", "Deep squat hold"),
+    ex({ key: "deep-squat", block: "MAIN", methodId: "mobility", name: loc("Squat profond", "Deep squat hold"), illustration: "deep-squat-hold",
       modality: "HOLD", targetSets: 2, targetSeconds: 40, restSeconds: 15,
       intensity: loc("Tension franche, sans douleur (≈ 6–7/10)", "Strong pull, no pain (≈ 6–7/10)"),
-      summary: loc("Pieds à plat, talons au sol, coudes poussant les genoux vers l’extérieur.", "Feet flat, heels down, elbows pushing the knees out."),
+      summary: loc("Tiens un anneau, un montant de porte ou un poteau devant toi, descends au fond du squat, pieds à plat, talons au sol.", "Hold a ring, a door frame or a post in front of you and sink to the bottom of the squat, feet flat, heels down."),
       steps: [loc("Respire lentement ; relâche un peu plus à chaque expiration.", "Breathe slowly; relax a little further on each exhale.")],
       safety: loc("Arrête si ça pince ou fait mal ; pas d’à-coups.", "Stop if it pinches or hurts; no bouncing.") }),
     ex({ key: "low-lunge", block: "MAIN", methodId: "mobility", name: loc("Fente basse (par côté)", "Low lunge (per side)"),
@@ -264,10 +267,10 @@ const MAIN: Record<string, readonly ExerciseTemplate[]> = {
       summary: loc("Mains au mur, recule et laisse descendre la poitrine, bras tendus.", "Hands on the wall, step back and let the chest sink, arms straight."),
       steps: [loc("Respire lentement ; relâche un peu plus à chaque expiration.", "Breathe slowly; relax a little further on each exhale.")],
       safety: loc("Arrête si ça pince ou fait mal ; pas d’à-coups.", "Stop if it pinches or hurts; no bouncing.") }),
-    ex({ key: "forearms", block: "MAIN", methodId: "mobility", name: loc("Avant-bras (par bras)", "Forearms (per arm)"),
+    ex({ key: "forearms", block: "MAIN", methodId: "mobility", name: loc("Avant-bras (par bras)", "Forearms (per arm)"), illustration: "forearm-stretch",
       modality: "HOLD", targetSets: 2, targetSeconds: 30, restSeconds: 15,
       intensity: loc("Tension franche, sans douleur (≈ 6–7/10)", "Strong pull, no pain (≈ 6–7/10)"),
-      summary: loc("Bras tendu, paume vers l’avant, tire doucement les doigts vers toi ; change de bras.", "Straight arm, palm forward, gently pull the fingers back; switch arms."),
+      summary: loc("Bras tendu, paume vers l’avant, tire doucement les doigts vers toi ; puis poing fermé, plie le poignet vers le bas ; change de bras.", "Straight arm, palm forward, gently pull the fingers back; then fist closed, bend the wrist down; switch arms."),
       steps: [loc("Respire lentement ; relâche un peu plus à chaque expiration.", "Breathe slowly; relax a little further on each exhale.")],
       safety: loc("Arrête si ça pince ou fait mal ; pas d’à-coups.", "Stop if it pinches or hurts; no bouncing.") }),
   ],
@@ -280,6 +283,7 @@ const MAIN: Record<string, readonly ExerciseTemplate[]> = {
       intensity: e.cue, summary: e.purpose, steps: e.steps,
       safety: { fr: e.safety.map((l) => l.fr).join(" "), en: e.safety.map((l) => l.en).join(" ") },
       adaptation: { fr: e.easier.name.fr + " : " + e.easier.how.fr, en: e.easier.name.en + ": " + e.easier.how.en },
+      ...(isIllustration(e.id) ? { illustration: e.id } : {}),
     });
   }),
   "mental": [
@@ -328,6 +332,7 @@ export function snapshotOf(t: ExerciseTemplate): ExerciseSnapshot {
   return {
     version: TEMPLATE_VERSION, key: t.key, summary: t.summary, steps: [...t.steps],
     intensity: t.intensity, ...(t.safety ? { safety: t.safety } : {}), ...(t.adaptation ? { adaptation: t.adaptation } : {}),
+    ...(t.illustration ? { illustration: t.illustration } : {}),
   };
 }
 

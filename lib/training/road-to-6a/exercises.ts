@@ -197,7 +197,7 @@ export const ROAD_EXERCISES: readonly RoadExercise[] = [
 
   /* ── Home: fingers ───────────────────────────────────────────────────── */
   {
-    id: "finger-warmup", illustration: "forearm-stretch", modality: "TIME", equipment: [],
+    id: "finger-warmup", modality: "TIME", equipment: [],
     name: L("Échauffement des doigts et des poignets", "Finger and wrist warm-up"),
     summary: L("Préparer progressivement doigts et avant-bras avant toute charge.", "Prepare fingers and forearms gradually before any load."),
     steps: [
