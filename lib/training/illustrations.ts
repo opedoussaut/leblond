@@ -73,6 +73,16 @@ export const ILLUSTRATION_SIZES = {
   "single-leg-rdl": [960, 720],
   "single-leg-glute-bridge": [960, 720],
   "prone-ytw": [960, 960],
+  "band-bent-row": [960, 720],
+  "band-external-rotation-free": [960, 720],
+  "band-face-pull-free": [960, 720],
+  "band-one-arm-row": [960, 720],
+  "band-overhead-pulldown": [960, 720],
+  "pike-push-up": [960, 720],
+  "plank-shoulder-taps": [960, 720],
+  "reverse-snow-angels": [960, 720],
+  "single-leg-squat-to-chair": [960, 720],
+  "squat-to-stand": [960, 720],
   "scapular-push-up": [960, 720],
 } as const satisfies Record<string, readonly [number, number]>;
 

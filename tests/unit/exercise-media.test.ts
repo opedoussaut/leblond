@@ -14,13 +14,13 @@ import { EXECUTABLE_METHOD_IDS, snapshotOf, templateFor } from "@/lib/training/s
  */
 const STILL_WITHOUT_PICTURE = {
   away: [
-    "balance-reach", "band-bent-row", "band-external-rotation-free", "band-face-pull-free", "band-lockoff", "band-one-arm-row",
-    "band-overhead-pulldown", "band-squat", "bear-crawl", "burpees", "eyes-closed-balance", "finger-extensions",
+    "balance-reach", "band-lockoff",
+    "band-squat", "bear-crawl", "burpees", "eyes-closed-balance", "finger-extensions",
     "high-knee-hold", "hip-airplane", "hollow-rocks", "joint-circles", "jumping-jacks", "lateral-foot-placement",
-    "march-arm-swings", "mountain-climbers", "ninety-ninety-lift", "pancake", "pigeon", "pike-push-up", "plank-shoulder-taps",
-    "prone-towel-pulldown", "reverse-crunch", "reverse-snow-angels", "rock-over-lunge",
-    "shadow-boxing", "side-lying-adductor", "single-leg-squat-to-chair",
-    "skater-hops", "squat-jumps", "squat-to-stand",
+    "march-arm-swings", "mountain-climbers", "ninety-ninety-lift", "pancake", "pigeon",
+    "prone-towel-pulldown", "reverse-crunch", "rock-over-lunge",
+    "shadow-boxing", "side-lying-adductor",
+    "skater-hops", "squat-jumps",
   ],
   road: [
     "autobelay-check", "baseline-laps", "conti-blocks", "conti-probe", "double-laps", "easy-laps", "finger-warmup", "interval-laps",
