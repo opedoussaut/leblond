@@ -13,17 +13,15 @@ import { EXECUTABLE_METHOD_IDS, snapshotOf, templateFor } from "@/lib/training/s
  * exercise's steps say.
  */
 const STILL_WITHOUT_PICTURE = {
-  away: [
-    "joint-circles", "lateral-foot-placement", "march-arm-swings", "shadow-boxing", "squat-jumps",
-  ],
+  away: [],
   road: [
     "autobelay-check", "baseline-laps", "conti-blocks", "conti-probe", "double-laps", "easy-laps", "finger-warmup", "interval-laps",
     "project-attempts", "rest-shake", "same-route-compare", "silent-feet", "straight-arms", "warmup-laps",
   ],
   templates: [
-    "arc-blocks", "campus-ladders", "constraint-rounds", "cooldown", "easy-climbing-warmup", "finger-warmup", "four-by-four-sets",
-    "frog", "general-warmup", "hamstrings", "limit-attempts", "low-lunge", "max-hang-sets", "plan-review",
-    "reading-routine", "repeater-sets", "silent-feet", "video-review", "wall-shoulders",
+    "arc-blocks", "constraint-rounds", "cooldown", "easy-climbing-warmup", "four-by-four-sets",
+    "general-warmup", "limit-attempts", "plan-review",
+    "reading-routine", "silent-feet", "video-review",
   ],
 };
 

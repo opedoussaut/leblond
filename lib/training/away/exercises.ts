@@ -83,7 +83,7 @@ function fromHip(id: string, extra: Partial<AwayExercise> = {}): AwayExercise {
 export const AWAY_EXERCISES: readonly AwayExercise[] = [
   /* ── Warm-up ─────────────────────────────────────────────────────────── */
   ex({
-    id: "joint-circles", modality: "TIME", equipment: ["BODYWEIGHT"],
+    id: "joint-circles", modality: "TIME", illustration: "joint-circles", equipment: ["BODYWEIGHT"],
     name: L("Tour des articulations", "Joint circles"),
     summary: L("Réveiller chaque articulation, de la nuque aux chevilles.", "Wake up every joint, neck to ankles."),
     steps: [
@@ -94,7 +94,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Facile, respiration calme", "Easy, calm breathing"),
   }),
   ex({
-    id: "march-arm-swings", modality: "TIME", equipment: ["BODYWEIGHT"],
+    id: "march-arm-swings", modality: "TIME", illustration: "march-arm-swings", equipment: ["BODYWEIGHT"],
     name: L("Marche sur place et balancés de bras", "Marching with arm swings"),
     summary: L("Monter la température sans impact.", "Raise your temperature without impact."),
     steps: [
@@ -298,7 +298,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: COMFORT,
   }),
   ex({
-    id: "lateral-foot-placement", modality: "REPS", perSide: true, tempo: 6, equipment: ["WALL"],
+    id: "lateral-foot-placement", modality: "REPS", perSide: true, tempo: 6, illustration: "lateral-foot-placement", equipment: ["WALL"],
     name: L("Placements de pied latéraux au mur", "Lateral foot placements on the wall"),
     summary: L("Poser loin sur le côté et passer le poids dessus, comme un rétablissement de côté.",
       "Place a foot far to the side and move your weight onto it, like a side rock-over."),
@@ -913,7 +913,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Effort 7/10", "Effort 7/10"),
   }),
   ex({
-    id: "squat-jumps", modality: "REPS", tempo: 3, equipment: ["BODYWEIGHT"],
+    id: "squat-jumps", modality: "REPS", tempo: 3, illustration: "squat-jumps", equipment: ["BODYWEIGHT"],
     name: L("Squats sautés", "Squat jumps"),
     summary: L("Puissance des jambes, réception silencieuse.", "Leg power, quiet landings."),
     steps: [
@@ -946,7 +946,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Effort 7–8/10", "Effort 7–8/10"),
   }),
   ex({
-    id: "shadow-boxing", modality: "TIME", equipment: ["BODYWEIGHT"],
+    id: "shadow-boxing", modality: "TIME", illustration: "shadow-boxing", equipment: ["BODYWEIGHT"],
     name: L("Shadow boxing", "Shadow boxing"),
     summary: L("Cardio du haut du corps, épaules relâchées.", "Upper-body cardio, loose shoulders."),
     steps: [
