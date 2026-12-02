@@ -64,6 +64,16 @@ export const ILLUSTRATION_SIZES = {
   "single-leg-good-morning": [960, 598],
   // Generated in the same style for the exercise media audit (Olivier, 2026-12-02), checked against each exercise's steps.
   "scapular-pull-up": [960, 720],
+  "push-up": [960, 720],
+  "side-plank": [960, 720],
+  "dead-bug": [960, 720],
+  "bird-dog": [960, 720],
+  "hollow-hold": [960, 720],
+  "bulgarian-split-squat": [960, 720],
+  "single-leg-rdl": [960, 720],
+  "single-leg-glute-bridge": [960, 720],
+  "prone-ytw": [960, 960],
+  "scapular-push-up": [960, 720],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export type IllustrationId = keyof typeof ILLUSTRATION_SIZES;

@@ -15,12 +15,12 @@ import { EXECUTABLE_METHOD_IDS, snapshotOf, templateFor } from "@/lib/training/s
 const STILL_WITHOUT_PICTURE = {
   away: [
     "balance-reach", "band-bent-row", "band-external-rotation-free", "band-face-pull-free", "band-lockoff", "band-one-arm-row",
-    "band-overhead-pulldown", "band-squat", "bear-crawl", "bird-dog", "burpees", "dead-bug", "eyes-closed-balance", "finger-extensions",
-    "high-knee-hold", "hip-airplane", "hollow-hold", "hollow-rocks", "joint-circles", "jumping-jacks", "lateral-foot-placement",
+    "band-overhead-pulldown", "band-squat", "bear-crawl", "burpees", "eyes-closed-balance", "finger-extensions",
+    "high-knee-hold", "hip-airplane", "hollow-rocks", "joint-circles", "jumping-jacks", "lateral-foot-placement",
     "march-arm-swings", "mountain-climbers", "ninety-ninety-lift", "pancake", "pigeon", "pike-push-up", "plank-shoulder-taps",
-    "prone-towel-pulldown", "prone-ytw", "push-up", "reverse-crunch", "reverse-snow-angels", "rock-over-lunge", "scapular-push-up",
-    "shadow-boxing", "side-lying-adductor", "side-plank", "single-leg-bridge", "single-leg-rdl", "single-leg-squat-to-chair",
-    "skater-hops", "split-squat", "squat-jumps", "squat-to-stand",
+    "prone-towel-pulldown", "reverse-crunch", "reverse-snow-angels", "rock-over-lunge",
+    "shadow-boxing", "side-lying-adductor", "single-leg-squat-to-chair",
+    "skater-hops", "squat-jumps", "squat-to-stand",
   ],
   road: [
     "autobelay-check", "baseline-laps", "conti-blocks", "conti-probe", "double-laps", "easy-laps", "finger-warmup", "interval-laps",
@@ -28,8 +28,8 @@ const STILL_WITHOUT_PICTURE = {
   ],
   templates: [
     "arc-blocks", "campus-ladders", "constraint-rounds", "cooldown", "easy-climbing-warmup", "finger-warmup", "four-by-four-sets",
-    "frog", "general-warmup", "hamstrings", "hollow-hold", "limit-attempts", "low-lunge", "max-hang-sets", "plan-review",
-    "push-ups", "reading-routine", "repeater-sets", "silent-feet", "video-review", "wall-shoulders",
+    "frog", "general-warmup", "hamstrings", "limit-attempts", "low-lunge", "max-hang-sets", "plan-review",
+    "reading-routine", "repeater-sets", "silent-feet", "video-review", "wall-shoulders",
   ],
 };
 

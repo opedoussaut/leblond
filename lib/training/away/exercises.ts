@@ -150,7 +150,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Amplitude qui grandit, sans forcer", "Growing range, no forcing"),
   }),
   ex({
-    id: "scapular-push-up", modality: "REPS", tempo: 2,
+    id: "scapular-push-up", modality: "REPS", tempo: 2, illustration: "scapular-push-up",
     name: L("Pompes scapulaires", "Scapular push-ups"),
     summary: L("Réveiller le dentelé et les omoplates avant de tirer ou de pousser.", "Wake up the serratus and shoulder blades before pulling or pushing."),
     steps: [
@@ -559,7 +559,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: BAND_SAFE,
   }),
   ex({
-    id: "prone-ytw", modality: "REPS", tempo: 6,
+    id: "prone-ytw", modality: "REPS", tempo: 6, illustration: "prone-ytw",
     name: L("Y-T-W sur le ventre", "Prone Y-T-W raises"),
     summary: L("Bas des trapèzes et omoplates : les épaules restent basses quand on tire.", "Lower traps and shoulder blades: shoulders stay down when you pull."),
     steps: [
@@ -581,7 +581,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("2 s de contraction", "2 s squeeze"),
   }),
   ex({
-    id: "push-up", modality: "REPS", tempo: 3,
+    id: "push-up", modality: "REPS", tempo: 3, illustration: "push-up",
     name: L("Pompes", "Push-ups"),
     summary: L("Les antagonistes : pousser pour protéger les épaules qui tirent toute l’année.", "Antagonists: push to protect shoulders that pull all year."),
     steps: [
@@ -655,7 +655,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
 
   /* ── Core and body tension ──────────────────────────────────────────── */
   ex({
-    id: "hollow-hold", modality: "HOLD",
+    id: "hollow-hold", modality: "HOLD", illustration: "hollow-hold",
     name: L("Position creuse (hollow)", "Hollow body hold"),
     summary: L("La tension du corps qui garde les pieds sur les prises en dévers.", "The body tension that keeps your feet on in overhangs."),
     steps: [
@@ -667,7 +667,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     alternative: L("Plus facile : genoux pliés, bras le long du corps.", "Easier: knees bent, arms by your sides."),
   }),
   ex({
-    id: "dead-bug", modality: "REPS", perSide: true, tempo: 4,
+    id: "dead-bug", modality: "REPS", perSide: true, tempo: 4, illustration: "dead-bug",
     name: L("Dead bug", "Dead bug"),
     summary: L("Gainage avec bras et jambes qui bougent : le tronc reste fixe.", "Core control while arms and legs move: the trunk stays still."),
     steps: [
@@ -678,7 +678,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Lent, bas du dos au sol", "Slow, lower back down"),
   }),
   ex({
-    id: "side-plank", modality: "HOLD", perSide: true,
+    id: "side-plank", modality: "HOLD", perSide: true, illustration: "side-plank",
     name: L("Gainage latéral", "Side plank"),
     summary: L("Obliques et hanches : tenir le corps contre le mur sur les pieds de côté.", "Obliques and hips: holding the body in on side-on footholds."),
     steps: [
@@ -701,7 +701,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Bassin immobile", "Hips still"),
   }),
   ex({
-    id: "bird-dog", modality: "REPS", perSide: true, tempo: 4,
+    id: "bird-dog", modality: "REPS", perSide: true, tempo: 4, illustration: "bird-dog",
     name: L("Bird-dog", "Bird-dog"),
     summary: L("Chaîne croisée bras-jambe et stabilité du dos.", "Cross-body arm-leg chain and back stability."),
     steps: [
@@ -762,7 +762,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
 
   /* ── Lower body and balance ─────────────────────────────────────────── */
   ex({
-    id: "split-squat", modality: "REPS", perSide: true, tempo: 4, equipment: ["CHAIR"],
+    id: "split-squat", modality: "REPS", perSide: true, tempo: 4, equipment: ["CHAIR"], illustration: "bulgarian-split-squat",
     name: L("Fente bulgare", "Bulgarian split squat"),
     summary: L("Force d’une jambe, celle qui pousse sur un pied haut.", "Single-leg strength, the one that pushes up on a high foot."),
     steps: [
@@ -774,7 +774,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     alternative: L("Sans chaise : fente arrière au sol, même tempo.", "No chair: reverse lunge on the floor, same tempo."),
   }),
   ex({
-    id: "single-leg-rdl", modality: "REPS", perSide: true, tempo: 4, equipment: ["BODYWEIGHT"],
+    id: "single-leg-rdl", modality: "REPS", perSide: true, tempo: 4, equipment: ["BODYWEIGHT"], illustration: "single-leg-rdl",
     name: L("Soulevé de terre sur une jambe", "Single-leg Romanian deadlift"),
     summary: L("Ischios, fessiers et équilibre sur un pied.", "Hamstrings, glutes and one-foot balance."),
     steps: [
@@ -833,7 +833,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     alternative: L("Sans mini-élastique : même mouvement, 2 s en haut.", "No mini band: same move, 2 s at the top."),
   }),
   ex({
-    id: "single-leg-bridge", modality: "REPS", perSide: true, tempo: 3,
+    id: "single-leg-bridge", modality: "REPS", perSide: true, tempo: 3, illustration: "single-leg-glute-bridge",
     name: L("Pont fessier sur une jambe", "Single-leg glute bridge"),
     summary: L("Fessiers et ischios, un côté à la fois.", "Glutes and hamstrings, one side at a time."),
     steps: [
