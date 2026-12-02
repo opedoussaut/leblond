@@ -137,7 +137,7 @@ export function roadExerciseRows(s: RoadSession, level: Level, opts: RowOptions)
       minutes: doseAt(item.minutes, level),
     };
     return {
-      position, block, method_id: s.method, name: name.slice(0, 120), instructions,
+      position, block, method_id: item.method ?? s.method, name: name.slice(0, 120), instructions,
       modality: modalityOf(x.e.modality, seconds),
       target_sets: sets, target_reps: reps ?? null, target_seconds: seconds ?? null,
       rest_seconds: rest > 0 ? rest : null, intensity: cue[opts.locale].slice(0, 160),

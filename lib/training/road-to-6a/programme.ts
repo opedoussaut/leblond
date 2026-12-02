@@ -8,18 +8,20 @@ import { ROAD_SESSION_BY_KEY, type Level } from "./sessions";
  * The Road to 6A programme: 12 weeks (extensible to 24), in two weekly
  * configurations that share the same phases and week numbers, so the climber
  * can move from A (one climbing séance a week, the start) to B (two, the target)
- * without losing their week.
+ * without losing their week. In A, the home forearm aerobic séance
+ * (CONTI-DOIGTS-01) stands in for B's second climbing séance.
  *
- *  weeks 1      Départ        BASELINE-6A, then the reconstruction séances
- *  weeks 2–4    Reconstruction  conti, technique, light finger work, mobility
- *  weeks 5–7    Résistance    one-lap intervals, intermittent no-hangs
- *  week  8      lighter week  conti, technique, mobility only
- *  weeks 9–11   Transfert     goal routes, double laps
- *  week  12     Attempts      6a attempts with full recovery
+ *  week  1      Assessment     BASELINE-6A, MAX10 on the no-hang
+ *  weeks 2–4    Aerobic base   CONTI every week, finger strength maintenance
+ *  weeks 5–7    Aerobic power  aerobic route intervals, 7:3 repeaters, CONTI kept
+ *  week  8      Lighter week   tests rested: BASELINE-6A, MAX10
+ *  weeks 9–11   Résistance     linked laps (in A, alternating with goal attempts)
+ *  week  12     Attempts       taper, 6a attempts
  *
- * The lighter week 8 and the attempt week 12 are LEBLOND's own proposal (the
- * finger cycle in Lattice's example works 3 weeks on, 1 lighter). Hard séances
- * never fall on consecutive days in either configuration.
+ * Aerobic work runs every week; résistance only comes after seven weeks of
+ * base, since it adapts fast and costs the fingers. The lighter week 8 and the
+ * attempt week 12 are LEBLOND's own proposal. Hard séances never fall on
+ * consecutive days in either configuration.
  */
 
 export const ROAD_PROGRAMME_IDS = { A: "road-to-6a-1x", B: "road-to-6a-2x" } as const;
@@ -36,43 +38,45 @@ type RoadPhase = { kind: PhaseKind; weeks: number; level: Level; name: Localized
 const L = (fr: string, en: string): Localized => ({ fr, en });
 const at = (day: number, key: string, level: Level, optional = false): Slot => ({ day, key, level, ...(optional ? { optional } : {}) });
 
-/** Day 0 is Monday. */
+/** Day 0 is Monday. A day may hold two séances (a home séance and its mobility add-on). */
+const TRANSFER_B: Slot[] = [at(0, "conti-doigts-01", 2, true), at(0, "mobilite-03", 3), at(1, "voie-resi-02", 3), at(3, "force-01", 1), at(5, "voie-projet-6a", 3)];
+const transferA = (wall: string): Slot[] => [at(0, "force-01", 1), at(2, "conti-doigts-01", 3), at(2, "mobilite-03", 3), at(3, "resi-02", 2, true), at(5, wall, 3)];
+const TRANSFER_NAME = L("Résistance et transfert", "Power endurance and transfer");
+const TRANSFER_OBJECTIVE = L("Plus de longueurs liées à congestion égale, et le point atteint sur les voies de 6a qui monte.", "More linked laps at equal pump, and the point reached on 6a routes rising.");
+
 export const ROAD_PHASES: readonly RoadPhase[] = [
   {
-    kind: "BASE", weeks: 1, level: 1, name: L("Départ", "Start"),
-    objective: L("Faire l’évaluation de référence et reprendre la voie sans forcer.", "Do the reference assessment and get back on routes without forcing."),
-    A: [at(0, "mobilite-03", 1), at(2, "force-01", 1), at(5, "baseline-6a", 1)],
-    B: [at(0, "mobilite-03", 1), at(1, "voie-conti-01", 1), at(3, "force-01", 1), at(5, "baseline-6a", 1)],
+    kind: "BASE", weeks: 1, level: 1, name: L("Évaluation", "Assessment"),
+    objective: L("Faire l’évaluation en voie et trouver ton MAX10 au no-hang : les repères de tout le programme.", "Do the route assessment and find your MAX10 on the no-hang: the references for the whole programme."),
+    A: [at(0, "force-01", 1), at(2, "conti-doigts-01", 1), at(2, "mobilite-03", 1), at(5, "baseline-6a", 1)],
+    B: [at(0, "force-01", 1), at(1, "voie-conti-01", 1), at(3, "conti-doigts-01", 1), at(3, "mobilite-03", 1), at(5, "baseline-6a", 1)],
   },
   {
-    kind: "BASE", weeks: 3, level: 1, name: L("Reconstruction", "Rebuild"),
-    objective: L("Enchaîner 3 longueurs faciles d’affilée avec une congestion de 4 sur 10 au plus.", "Climb 3 easy laps in a row with pump at 4 out of 10 at most."),
-    A: [at(0, "mobilite-03", 1), at(2, "force-01", 1), at(5, "voie-conti-01", 1)],
-    B: [at(0, "mobilite-03", 1), at(1, "voie-conti-01", 1), at(3, "force-01", 1), at(5, "voie-tech-01", 1)],
+    kind: "BASE", weeks: 3, level: 2, name: L("Base aérobie", "Aerobic base"),
+    objective: L("Des blocs de continuité plus longs, toujours à congestion 4 sur 10 au plus.", "Longer continuity blocks, still at pump 4 out of 10 at most."),
+    A: [at(0, "force-01", 1), at(2, "conti-doigts-01", 2), at(2, "mobilite-03", 2), at(3, "conti-doigts-01", 1, true), at(5, "voie-conti-01", 2)],
+    B: [at(0, "force-01", 1), at(1, "voie-conti-01", 2), at(3, "conti-doigts-01", 1), at(3, "mobilite-03", 2), at(5, "voie-conti-01", 2)],
   },
   {
-    kind: "BUILD", weeks: 3, level: 2, name: L("Résistance", "Power endurance"),
-    objective: L("Les mêmes intervalles avec une longueur de plus, ou plus longue, à congestion égale.", "The same intervals with one more lap, or a longer one, at equal pump."),
-    A: [at(0, "mobilite-03", 2), at(2, "resi-02", 2), at(5, "voie-resi-01", 2)],
-    B: [at(0, "mobilite-03", 2), at(1, "voie-conti-01", 2), at(3, "force-01", 1), at(5, "voie-resi-01", 2)],
+    kind: "BUILD", weeks: 3, level: 2, name: L("Puissance aérobie", "Aerobic power"),
+    objective: L("Les mêmes intervalles avec plus de longueurs propres, à congestion égale.", "The same intervals with more clean laps, at equal pump."),
+    A: [at(0, "force-01", 2), at(2, "conti-doigts-01", 2), at(2, "mobilite-03", 2), at(3, "resi-02", 2), at(5, "voie-resi-01", 2)],
+    B: [at(0, "force-01", 2), at(1, "voie-conti-01", 3), at(3, "resi-02", 2), at(3, "mobilite-03", 2), at(5, "voie-resi-01", 2)],
   },
   {
-    kind: "DELOAD", weeks: 1, level: 1, name: L("Semaine allégée", "Lighter week"),
-    objective: L("Récupérer : fatigue et douleurs revenues à l’habituel.", "Recover: fatigue and aches back to usual."),
-    A: [at(0, "mobilite-03", 1), at(5, "voie-tech-01", 1)],
-    B: [at(0, "mobilite-03", 1), at(1, "voie-tech-01", 1), at(5, "voie-conti-01", 1)],
+    kind: "DELOAD", weeks: 1, level: 1, name: L("Semaine allégée et bilan", "Lighter week and check"),
+    objective: L("Récupérer et refaire les tests reposé : test de continuité, voies de référence, MAX10.", "Recover and redo the tests rested: continuity probe, reference routes, MAX10."),
+    A: [at(0, "force-01", 1), at(2, "conti-doigts-01", 1), at(5, "baseline-6a", 1)],
+    B: [at(0, "force-01", 1), at(1, "voie-tech-01", 1), at(3, "conti-doigts-01", 1), at(5, "baseline-6a", 1)],
   },
-  {
-    kind: "BUILD", weeks: 3, level: 3, name: L("Transfert", "Transfer"),
-    objective: L("Le point atteint sur les voies de la cotation objectif monte.", "The point reached on target-grade routes rises."),
-    A: [at(0, "mobilite-03", 3), at(2, "force-01", 2), at(5, "voie-projet-6a", 3)],
-    B: [at(0, "mobilite-03", 3), at(1, "voie-tech-01", 3), at(3, "force-01", 1, true), at(5, "voie-projet-6a", 3)],
-  },
+  { kind: "BUILD", weeks: 1, level: 3, name: TRANSFER_NAME, objective: TRANSFER_OBJECTIVE, A: transferA("voie-resi-02"), B: TRANSFER_B },
+  { kind: "BUILD", weeks: 1, level: 3, name: TRANSFER_NAME, objective: TRANSFER_OBJECTIVE, A: transferA("voie-projet-6a"), B: TRANSFER_B },
+  { kind: "BUILD", weeks: 1, level: 3, name: TRANSFER_NAME, objective: TRANSFER_OBJECTIVE, A: transferA("voie-resi-02"), B: TRANSFER_B },
   {
     kind: "PERFORMANCE", weeks: 1, level: 3, name: L("Essais", "Attempts"),
     objective: L("Essayer le 6a reposé ; sinon, identifier ce qui limite encore.", "Try the 6a rested; otherwise, find what still limits you."),
-    A: [at(0, "mobilite-03", 1), at(5, "voie-projet-6a", 3)],
-    B: [at(0, "mobilite-03", 1), at(1, "voie-conti-01", 1), at(5, "voie-projet-6a", 3)],
+    A: [at(0, "conti-doigts-01", 1), at(2, "force-01", 1), at(5, "voie-projet-6a", 3)],
+    B: [at(0, "conti-doigts-01", 1), at(1, "baseline-6a", 1), at(3, "mobilite-03", 1), at(5, "voie-projet-6a", 3)],
   },
 ];
 
@@ -128,4 +132,17 @@ export function roadConfigOf(plan: { phases?: readonly { sessions: readonly { se
   if (refs.length === 0) return null;
   const climbs = Math.max(...phases.map((p) => p.sessions.filter((s) => s.sessionRef?.startsWith("r6a:") && s.place === "ROUTE_GYM").length));
   return climbs >= 2 ? "B" : "A";
+}
+
+/**
+ * Does a saved Road to 6A plan still carry the programme's current séances
+ * (same séance references, in the same phases)? A plan copied before the
+ * programme was revised does not: the page then offers to start again with
+ * the revised one.
+ */
+export function roadPlanIsCurrent(plan: { phases?: readonly { weeks: number; sessions: readonly { sessionRef?: string }[] }[]; sessions: readonly { sessionRef?: string }[]; weeks: number }, config: RoadConfig): boolean {
+  const saved = plan.phases && plan.phases.length > 0 ? plan.phases : [{ weeks: plan.weeks, sessions: plan.sessions }];
+  const current = ROAD_PROGRAMMES[config === "A" ? 0 : 1].phases;
+  const refs = (sessions: readonly { sessionRef?: string }[]) => sessions.map((s) => s.sessionRef ?? "").sort().join(",");
+  return saved.length === current.length && saved.every((p, i) => p.weeks === current[i].weeks && refs(p.sessions) === refs(current[i].sessions));
 }
