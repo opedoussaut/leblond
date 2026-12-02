@@ -313,7 +313,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: COMFORT,
   }),
   ex({
-    id: "rock-over-lunge", modality: "REPS", perSide: true, tempo: 6, equipment: ["FLOOR", "WALL"],
+    id: "rock-over-lunge", modality: "REPS", perSide: true, tempo: 6, illustration: "rock-over-lunge", equipment: ["FLOOR", "WALL"],
     name: L("Rétablissement au sol", "Floor rock-over"),
     summary: L("Se relever sur une jambe très pliée, sans les mains : le rétablissement du grimpeur.",
       "Stand up from a deeply bent leg without your hands: the climber’s rock-over."),
@@ -327,7 +327,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: COMFORT,
   }),
   ex({
-    id: "hip-airplane", modality: "REPS", perSide: true, tempo: 6, equipment: ["BODYWEIGHT", "WALL"],
+    id: "hip-airplane", modality: "REPS", perSide: true, tempo: 6, illustration: "hip-airplane", equipment: ["BODYWEIGHT", "WALL"],
     name: L("Avion de hanche", "Hip airplane"),
     summary: L("Contrôle de la hanche et équilibre sur une jambe, en rotation.", "Hip control and single-leg balance, through rotation."),
     steps: [
@@ -339,7 +339,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     hip: { fromStage: 1, easier: L("Une main au mur, petite rotation.", "One hand on the wall, small rotation.") },
   }),
   ex({
-    id: "ninety-ninety-lift", modality: "REPS", perSide: true, tempo: 5,
+    id: "ninety-ninety-lift", modality: "REPS", perSide: true, tempo: 5, illustration: "ninety-ninety-lift",
     name: L("90/90, décollés du pied arrière", "90/90 back-foot lift-offs"),
     summary: L("Force en rotation interne, au bout de l’amplitude.", "Internal-rotation strength at the end of the range."),
     steps: [
@@ -352,7 +352,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     safety: COMFORT,
   }),
   ex({
-    id: "pigeon", modality: "HOLD", perSide: true,
+    id: "pigeon", modality: "HOLD", perSide: true, illustration: "pigeon",
     name: L("Pigeon au sol", "Floor pigeon"),
     summary: L("Étirer le fessier et la rotation externe, en appui sur le sol.", "Stretch the glute and external rotation, supported by the floor."),
     steps: [
@@ -642,7 +642,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Lent, bras décollés", "Slow, arms off the floor"),
   }),
   ex({
-    id: "bear-crawl", modality: "TIME", equipment: ["FLOOR"],
+    id: "bear-crawl", modality: "TIME", illustration: "bear-crawl", equipment: ["FLOOR"],
     name: L("Marche de l’ours", "Bear crawl"),
     summary: L("Coordination bras-jambes et épaules stables sous le poids du corps.", "Arm-leg coordination and stable shoulders under bodyweight."),
     steps: [
@@ -712,7 +712,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Dos plat, 2 s en extension", "Flat back, 2 s extended"),
   }),
   ex({
-    id: "reverse-crunch", modality: "REPS", tempo: 3,
+    id: "reverse-crunch", modality: "REPS", tempo: 3, illustration: "reverse-crunch",
     name: L("Relevés de bassin", "Reverse crunch"),
     summary: L("Remonter les genoux vers la poitrine : la compression des pieds hauts et des crochets.", "Knees to chest: the compression behind high feet and toe hooks."),
     steps: [
@@ -723,7 +723,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Contrôle en descente", "Control the way down"),
   }),
   ex({
-    id: "hollow-rocks", modality: "REPS", tempo: 2,
+    id: "hollow-rocks", modality: "REPS", tempo: 2, illustration: "hollow-rocks",
     name: L("Bascules en creux", "Hollow rocks"),
     summary: L("La position creuse en mouvement.", "The hollow position, in motion."),
     steps: [
@@ -735,7 +735,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     alternative: L("Plus facile : position creuse tenue 15 s.", "Easier: hold the hollow for 15 s."),
   }),
   ex({
-    id: "side-lying-adductor", modality: "REPS", perSide: true, tempo: 3, equipment: ["FLOOR", "CHAIR"],
+    id: "side-lying-adductor", modality: "REPS", perSide: true, tempo: 3, illustration: "side-lying-adductor", equipment: ["FLOOR", "CHAIR"],
     name: L("Adducteurs : Copenhague court", "Short-lever Copenhagen plank"),
     summary: L("Adducteurs forts : plaquer un pied sur le côté et tirer le corps vers lui.", "Strong adductors: pressing a foot on the side and pulling the body to it."),
     steps: [
@@ -855,7 +855,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Bassin haut tout du long", "Hips up the whole time"),
   }),
   ex({
-    id: "band-squat", modality: "REPS", tempo: 3, equipment: ["LONG_BAND"],
+    id: "band-squat", modality: "REPS", tempo: 3, illustration: "band-squat", equipment: ["LONG_BAND"],
     name: L("Squat à l’élastique", "Band squat"),
     summary: L("Squat complet avec une charge qui augmente en haut.", "Full squat with load that grows at the top."),
     steps: [
@@ -902,7 +902,7 @@ export const AWAY_EXERCISES: readonly AwayExercise[] = [
     cue: L("Effort 6/10", "Effort 6/10"),
   }),
   ex({
-    id: "mountain-climbers", modality: "TIME", equipment: ["FLOOR"],
+    id: "mountain-climbers", modality: "TIME", illustration: "mountain-climbers", equipment: ["FLOOR"],
     name: L("Mountain climbers", "Mountain climbers"),
     summary: L("Cardio et gainage avec les genoux qui montent vite.", "Cardio and core, knees driving fast."),
     steps: [

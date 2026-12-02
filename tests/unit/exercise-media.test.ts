@@ -15,11 +15,11 @@ import { EXECUTABLE_METHOD_IDS, snapshotOf, templateFor } from "@/lib/training/s
 const STILL_WITHOUT_PICTURE = {
   away: [
     "balance-reach", "band-lockoff",
-    "band-squat", "bear-crawl", "burpees", "eyes-closed-balance", "finger-extensions",
-    "high-knee-hold", "hip-airplane", "hollow-rocks", "joint-circles", "jumping-jacks", "lateral-foot-placement",
-    "march-arm-swings", "mountain-climbers", "ninety-ninety-lift", "pancake", "pigeon",
-    "prone-towel-pulldown", "reverse-crunch", "rock-over-lunge",
-    "shadow-boxing", "side-lying-adductor",
+    "burpees", "eyes-closed-balance", "finger-extensions",
+    "high-knee-hold", "joint-circles", "jumping-jacks", "lateral-foot-placement",
+    "march-arm-swings", "pancake",
+    "prone-towel-pulldown",
+    "shadow-boxing",
     "skater-hops", "squat-jumps",
   ],
   road: [

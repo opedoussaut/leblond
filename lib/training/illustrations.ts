@@ -83,6 +83,16 @@ export const ILLUSTRATION_SIZES = {
   "reverse-snow-angels": [960, 720],
   "single-leg-squat-to-chair": [960, 720],
   "squat-to-stand": [960, 720],
+  "band-squat": [960, 720],
+  "bear-crawl": [960, 720],
+  "hip-airplane": [960, 720],
+  "hollow-rocks": [960, 720],
+  "mountain-climbers": [960, 720],
+  "ninety-ninety-lift": [960, 720],
+  "pigeon": [960, 720],
+  "reverse-crunch": [960, 720],
+  "rock-over-lunge": [960, 720],
+  "side-lying-adductor": [960, 720],
   "scapular-push-up": [960, 720],
 } as const satisfies Record<string, readonly [number, number]>;
 
