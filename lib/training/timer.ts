@@ -34,7 +34,7 @@ export function timerPlan(e: { modality: Modality; targetSeconds: number | null;
   const sets = Math.min(100, Math.max(1, Math.round(options.sets ?? defaultSets)));
   const defaultRest = e.modality === "INTERVALS" ? INTERVAL_RECOVERY_SECONDS : e.restSeconds ?? 15;
   const rest = Math.min(3600, Math.max(0, Math.round(options.restSeconds ?? defaultRest)));
-  const preparation = Math.min(120, Math.max(0, Math.round(options.preparationSeconds ?? COUNT_IN_SECONDS)));
+  const preparation = Math.min(120, Math.max(COUNT_IN_SECONDS, Math.round(options.preparationSeconds ?? COUNT_IN_SECONDS)));
   if (e.modality === "HOLD" || e.modality === "TIME" || e.modality === "INTERVALS") return build(e.modality, sets, work, rest, preparation);
   return null;
 }
