@@ -89,6 +89,16 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   // The rest's beeps, scheduled when it starts; cancelled when it is skipped or the page closes.
   const restBeepsCancel = useRef<(() => void) | null>(null);
 
+  // A timed multi-set sequence owns its recovery cues. Cancel an unrelated
+  // session rest timer to avoid double/countdown beeps from two clocks.
+  useEffect(() => {
+    if (!timerSequenceActive) return;
+    restBeepsCancel.current?.();
+    restBeepsCancel.current = null;
+    setRestEndsAt(null);
+    writeRest(session.id, null);
+  }, [timerSequenceActive, session.id]);
+
   const current = exercises[index];
   const nextSetIndex = (current?.sets.reduce((m, s) => Math.max(m, s.setIndex), 0) ?? 0) + 1;
 
