@@ -34,7 +34,7 @@ export function timerPlan(e: { modality: Modality; targetSeconds: number | null;
   const sets = Math.min(100, Math.max(1, Math.round(options.sets ?? defaultSets)));
   const defaultRest = e.modality === "INTERVALS" ? INTERVAL_RECOVERY_SECONDS : e.restSeconds ?? 15;
   const rest = Math.min(3600, Math.max(0, Math.round(options.restSeconds ?? defaultRest)));
-  const preparation = Math.min(120, Math.max(COUNT_IN_SECONDS, Math.round(options.preparationSeconds ?? COUNT_IN_SECONDS)));
+  const preparation = Math.min(120, Math.max(0, Math.round(options.preparationSeconds ?? COUNT_IN_SECONDS)));
   if (e.modality === "HOLD" || e.modality === "TIME" || e.modality === "INTERVALS") return build(e.modality, sets, work, rest, preparation);
   return null;
 }
@@ -75,6 +75,16 @@ export function timerBeeps(plan: TimerPlan, startAt: number): Beep[] {
     if (i === plan.phases.length - 1) beeps.push({ at: t, tone: "end" });
   });
   return beeps;
+}
+
+/** Shift a timer's origin by the time its owning session was paused. */
+export function resumeTimerStartAt(startAt: number, pausedAt: number, resumedAt: number): number {
+  return startAt + Math.max(0, resumedAt - pausedAt);
+}
+
+/** Cues still in the future after a timer resumes; past cues must never replay. */
+export function futureTimerBeeps(plan: TimerPlan, startAt: number, now: number): Beep[] {
+  return timerBeeps(plan, startAt).filter((beep) => beep.at > now);
 }
 
 export type TimerState =

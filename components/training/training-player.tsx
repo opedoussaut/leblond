@@ -37,6 +37,7 @@ type ClimbOption = { id: string; label: string };
 const inputClass = "mt-1 block w-full rounded-2xl border border-line bg-surface px-4 py-3 text-lg font-bold tabular-nums text-ink";
 
 function restKey(sessionId: string) { return "lb-rest-" + sessionId; }
+function pausedRestKey(sessionId: string) { return "lb-rest-paused-" + sessionId; }
 function readRest(sessionId: string): number | null {
   try { const v = Number(window.localStorage.getItem(restKey(sessionId))); return Number.isFinite(v) && v > 0 ? v : null; }
   catch { return null; }
@@ -46,6 +47,20 @@ function writeRest(sessionId: string, endsAt: number | null) {
     if (endsAt) window.localStorage.setItem(restKey(sessionId), String(endsAt));
     else window.localStorage.removeItem(restKey(sessionId));
   } catch { /* storage unavailable: the timer still works in memory */ }
+}
+function readPausedRest(sessionId: string): number | null {
+  try {
+    const raw = window.localStorage.getItem(pausedRestKey(sessionId));
+    if (raw === null) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  } catch { return null; }
+}
+function writePausedRest(sessionId: string, remainingMs: number | null) {
+  try {
+    if (remainingMs === null) window.localStorage.removeItem(pausedRestKey(sessionId));
+    else window.localStorage.setItem(pausedRestKey(sessionId), String(remainingMs));
+  } catch { /* the paused countdown still works in memory */ }
 }
 
 /*
@@ -81,8 +96,12 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   const [pausedSeconds, setPausedSeconds] = useState(session.pausedSeconds);
   const [now, setNow] = useState(() => Date.now());
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
+  const [restPausedMs, setRestPausedMs] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [finishing, setFinishing] = useState(false);
+  const [interrupting, setInterrupting] = useState(false);
+  const [pausePending, setPausePending] = useState(false);
+  const pauseRequestPending = useRef(false);
   const [, start] = useTransition();
   const [sound, setSound] = useSoundSetting();
   // The rest's beeps, scheduled when it starts; cancelled when it is skipped or the page closes.
@@ -95,7 +114,9 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
     restBeepsCancel.current?.();
     restBeepsCancel.current = null;
     setRestEndsAt(null);
+    setRestPausedMs(null);
     writeRest(session.id, null);
+    writePausedRest(session.id, null);
   }, [session.id]);
 
   const current = exercises[index];
@@ -106,8 +127,27 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   useEffect(() => {
     const tick = () => setNow(Date.now());
     const restore = window.setTimeout(() => {
+      if (session.pausedAt) {
+        const remaining = readPausedRest(session.id);
+        if (remaining !== null) {
+          setRestPausedMs(remaining);
+          setRestEndsAt(null);
+          return;
+        }
+        const previousEnd = readRest(session.id);
+        if (previousEnd !== null) {
+          const frozen = Math.max(0, previousEnd - Date.now());
+          setRestPausedMs(frozen);
+          setRestEndsAt(null);
+          writePausedRest(session.id, frozen);
+          writeRest(session.id, null);
+          return;
+        }
+      }
       const ends = readRest(session.id);
       setRestEndsAt(ends);
+      setRestPausedMs(null);
+      writePausedRest(session.id, null);
       // After a reload the phone may only beep again after a tap; the countdown still shows.
       if (ends) restBeepsCancel.current = scheduleBeeps(restBeeps(ends, Date.now()));
     }, 0);
@@ -118,7 +158,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
       document.removeEventListener("visibilitychange", tick);
       restBeepsCancel.current?.();
     };
-  }, [session.id]);
+  }, [session.id, session.pausedAt]);
 
   async function flushPending() {
     for (const q of readPending(session.id)) {
@@ -151,9 +191,11 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   }, [session.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const elapsed = activeSeconds({ startedAt: session.startedAt, pausedAt, pausedSeconds, completedAt: null }, new Date(now));
-  const rest = restRemaining(restEndsAt, now);
+  const rest = pausedAt
+    ? restPausedMs === null ? 0 : Math.ceil(restPausedMs / 1000)
+    : restRemaining(restEndsAt, now);
   // The phone can lie on the floor during the rest: the screen stays on until it beeps.
-  useWakeLock(rest > 0);
+  useWakeLock(rest > 0 && !pausedAt);
   const doneCount = exercises.filter((e) => e.status !== "PENDING").length;
   const progress = useMemo(() => exercises.length ? Math.round((doneCount / exercises.length) * 100) : 0, [doneCount, exercises.length]);
   const egoPhases = useMemo(() => (ego ? egoTimeline(initial, ego.factor) : []), [ego, initial]);
@@ -171,14 +213,69 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   }
 
   function togglePause() {
+    if (pauseRequestPending.current) return;
+    pauseRequestPending.current = true;
+    setPausePending(true);
     const pausing = !pausedAt;
-    const at = new Date().toISOString();
-    if (pausing) setPausedAt(at);
-    else {
-      setPausedSeconds((s) => s + Math.round((Date.now() - new Date(pausedAt!).getTime()) / 1000));
+    const changedAt = Date.now();
+    const at = new Date(changedAt).toISOString();
+    const oldPausedAt = pausedAt;
+    const oldPausedSeconds = pausedSeconds;
+    const oldRestEndsAt = restEndsAt;
+    const oldRestPausedMs = restPausedMs;
+    if (pausing) {
+      if (restEndsAt !== null) {
+        const remaining = Math.max(0, restEndsAt - changedAt);
+        restBeepsCancel.current?.();
+        restBeepsCancel.current = null;
+        setRestEndsAt(null);
+        setRestPausedMs(remaining);
+        writeRest(session.id, null);
+        writePausedRest(session.id, remaining);
+      }
+      setPausedAt(at);
+    } else {
+      const pausedMs = Math.max(0, changedAt - new Date(pausedAt!).getTime());
+      setPausedSeconds((s) => s + Math.round(pausedMs / 1000));
       setPausedAt(null);
+      if (restPausedMs !== null) {
+        const endsAt = changedAt + restPausedMs;
+        setRestPausedMs(null);
+        writePausedRest(session.id, null);
+        if (restPausedMs > 0) {
+          setRestEndsAt(endsAt);
+          writeRest(session.id, endsAt);
+          restBeepsCancel.current?.();
+          restBeepsCancel.current = scheduleBeeps(restBeeps(endsAt, changedAt));
+        } else clearRest();
+      }
     }
-    start(async () => { const r = await pauseTrainingSession(session.id, pausing); if (!r.ok) fail(); });
+    start(async () => {
+      try {
+        const r = await pauseTrainingSession(session.id, pausing);
+        if (r.ok) return;
+        setPausedAt(oldPausedAt);
+        setPausedSeconds(oldPausedSeconds);
+        restBeepsCancel.current?.();
+        restBeepsCancel.current = null;
+        if (pausing && oldRestEndsAt !== null) {
+          setRestPausedMs(null);
+          writePausedRest(session.id, null);
+          setRestEndsAt(oldRestEndsAt);
+          writeRest(session.id, oldRestEndsAt);
+          restBeepsCancel.current = scheduleBeeps(restBeeps(oldRestEndsAt, Date.now()));
+        } else if (!pausing && oldRestPausedMs !== null) {
+          setRestEndsAt(null);
+          writeRest(session.id, null);
+          setRestPausedMs(oldRestPausedMs);
+          writePausedRest(session.id, oldRestPausedMs);
+        }
+        fail();
+      } finally {
+        pauseRequestPending.current = false;
+        setPausePending(false);
+      }
+    });
   }
 
   function logSet(values: LoggedValues) {
@@ -246,16 +343,19 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
 
   /** Starts a rest (from a tap, so the phone may beep): pips for its last 3 seconds, then a beep. */
   function startRest(seconds: number) {
+    if (pausedAt || finishing || interrupting) return;
     unlockSound();
     const ends = Date.now() + seconds * 1000;
     setRestEndsAt(ends); writeRest(session.id, ends);
+    setRestPausedMs(null); writePausedRest(session.id, null);
     restBeepsCancel.current?.();
     restBeepsCancel.current = scheduleBeeps(restBeeps(ends, Date.now()));
   }
 
   function clearRest() {
     restBeepsCancel.current?.(); restBeepsCancel.current = null;
-    setRestEndsAt(null); writeRest(session.id, null);
+    setRestEndsAt(null); setRestPausedMs(null);
+    writeRest(session.id, null); writePausedRest(session.id, null);
   }
 
   function changeSound(on: boolean) {
@@ -269,10 +369,12 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
 
   function stopEarly() {
     if (!window.confirm(t.stopConfirm)) return;
+    clearRest();
+    setInterrupting(true);
     start(async () => {
       const r = await changeTrainingStatus(session.id, "INTERRUPTED");
-      if (!r.ok) { fail(); return; }
-      clearRest(); router.refresh();
+      if (!r.ok) { setInterrupting(false); fail(); return; }
+      router.refresh();
     });
   }
 
@@ -300,7 +402,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
         </div>
         <div className="flex items-center gap-2">
           <SoundToggle locale={locale} on={sound} onChange={changeSound} />
-          <button type="button" onClick={togglePause} aria-pressed={!!pausedAt}
+          <button type="button" onClick={togglePause} aria-pressed={!!pausedAt} disabled={pausePending}
             className={buttonClass("secondary", "md")}>
             {pausedAt ? <><IconPlay /> {t.resumeTimer}</> : <><IconPause /> {t.pause}</>}
           </button>
@@ -320,7 +422,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
     </section>
 
     {rest > 0 ? <section role="status" aria-live="polite" className="rounded-2xl border border-accent/30 bg-accent-soft p-5 text-center">
-      <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent">{betweenExercises ? c.restBetween : t.restTimer}</p>
+      <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent">{pausedAt ? t.paused : betweenExercises ? c.restBetween : t.restTimer}</p>
       <p className="mt-1 leblond-number text-5xl text-accent">{formatClock(rest)}</p>
       {betweenExercises ? <p className="mt-1 text-sm font-semibold text-accent">{fmt(c.nextUp, { name: current.name })}</p> : null}
       <button type="button" onClick={clearRest} className={buttonClass("secondary", "md", "mt-3")}>{t.skipRest}</button>
@@ -377,7 +479,8 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
       <div className="mt-5 border-t border-line pt-5">
         <h3 className="text-sm font-bold">{t.set} {current.instructions.perHand ? Math.ceil(nextSetIndex / 2) : nextSetIndex}{current.targetSets ? ` / ${current.targetSets}` : ""}</h3>
         {/* Holds, hangs, stretches, repeaters, timed blocks: a timer that beeps. New for every set. */}
-        <EffortTimer key={current.id} locale={locale} exercise={current} sound={sound} onRunningChange={handleTimerRunningChange} />
+        {!finishing && !interrupting ? <EffortTimer key={current.id} locale={locale} exercise={current} sound={sound}
+          sessionPausedAt={pausedAt} onRunningChange={handleTimerRunningChange} /> : null}
         {mob ? <MobilitySetLogger key={current.id} locale={locale} exercise={current} onLog={logSet} />
           : <SetLogger key={current.id} locale={locale} exercise={current} onLog={logSet} />}
         <h3 className="mt-5 text-xs font-bold uppercase tracking-[0.12em] text-ink-3">{t.completedSets}</h3>

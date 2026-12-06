@@ -6,7 +6,7 @@ import { fmt, type Locale } from "@/lib/i18n";
 import { trainingSessionDictionary } from "@/lib/i18n/training-session";
 import { scheduleBeeps, setSoundEnabled, soundEnabled, unlockSound } from "@/lib/training/beeper";
 import type { TrainingExercise } from "@/lib/training/sessions";
-import { COUNT_IN_SECONDS, spokenDuration, timerBeeps, timerPlan, timerState } from "@/lib/training/timer";
+import { COUNT_IN_SECONDS, futureTimerBeeps, resumeTimerStartAt, spokenDuration, timerBeeps, timerPlan, timerState } from "@/lib/training/timer";
 import { fieldClass } from "@/components/ui/field";
 import { IconAgain, IconCheck, IconPlay, IconStop } from "@/components/ui/icons";
 import { buttonClass, iconButtonClass } from "@/components/ui/button";
@@ -77,7 +77,7 @@ function useIsIos() {
  * block: "3, 2, 1, go", the effort, then a beep at the end. Remounted for every
  * set, which also cancels beeps still to come.
  */
-export function EffortTimer({ locale, exercise, sound, onRunningChange }: { locale: Locale; exercise: TrainingExercise; sound: boolean; onRunningChange?: (running: boolean) => void }) {
+export function EffortTimer({ locale, exercise, sound, sessionPausedAt, onRunningChange }: { locale: Locale; exercise: TrainingExercise; sound: boolean; sessionPausedAt: string | null; onRunningChange?: (running: boolean) => void }) {
   const t = trainingSessionDictionary(locale);
   const fr = locale !== "en";
   const defaultSets = Math.min(100, Math.max(1,
@@ -98,9 +98,11 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
   const [startAt, setStartAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   const cancel = useRef<(() => void) | null>(null);
+  const timerPausedAt = useRef<number | null>(null);
   const ios = useIsIos();
-  const state = plan && startAt !== null ? timerState(plan, startAt, now) : null;
-  const running = !!state && !state.done;
+  const pausedAtMs = sessionPausedAt ? Date.parse(sessionPausedAt) : null;
+  const state = plan && startAt !== null ? timerState(plan, startAt, pausedAtMs ?? now) : null;
+  const running = !sessionPausedAt && !!state && !state.done;
   useWakeLock(running);
   useEffect(() => {
     onRunningChange?.(running);
@@ -113,10 +115,31 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
     return () => window.clearInterval(id);
   }, [running]);
   useEffect(() => () => cancel.current?.(), []);
+  useEffect(() => {
+    if (sessionPausedAt && startAt !== null && timerPausedAt.current === null) {
+      const paused = pausedAtMs ?? Date.now();
+      timerPausedAt.current = paused;
+      cancel.current?.();
+      cancel.current = null;
+      setNow(paused);
+      return;
+    }
+    if (!sessionPausedAt && timerPausedAt.current !== null) {
+      const paused = timerPausedAt.current;
+      timerPausedAt.current = null;
+      if (startAt === null || !plan) return;
+      const resumedAt = Date.now();
+      const resumedStartAt = resumeTimerStartAt(startAt, paused, resumedAt);
+      cancel.current?.();
+      cancel.current = scheduleBeeps(futureTimerBeeps(plan, resumedStartAt, resumedAt));
+      setStartAt(resumedStartAt);
+      setNow(resumedAt);
+    }
+  }, [sessionPausedAt, pausedAtMs, plan, startAt]);
 
   if (!plan) return null;
   function start() {
-    if (!plan) return;
+    if (!plan || sessionPausedAt) return;
     unlockSound();
     cancel.current?.();
     const at = Date.now();
@@ -127,7 +150,9 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
   function stop() {
     cancel.current?.();
     cancel.current = null;
+    timerPausedAt.current = null;
     setStartAt(null);
+    setNow(0);
   }
   const what = sets > 1
     ? fmt(t.timerIntervals, { reps: sets, on: plan.workSeconds, off: restSeconds })
@@ -147,7 +172,7 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
     <label className="block text-sm font-semibold" htmlFor={id}>
       {label}
       <input id={id} type="number" inputMode="numeric" min={min} max={max} step={1} value={value}
-        disabled={running}
+        disabled={running || !!sessionPausedAt}
         className={fieldClass}
         onChange={(e) => {
           const n = Number(e.target.value);
@@ -162,8 +187,8 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
 
   return (
     <section aria-label={t.timerLabel} className="mt-4 rounded-2xl border border-line bg-surface-2 p-4">
-      {!running && <div className="mb-4 grid grid-cols-3 gap-3">
-        {field("timer-prepare", preparationSeconds, 15, 120, setPreparationSeconds,
+      {!running && !sessionPausedAt && <div className="mb-4 grid grid-cols-3 gap-3">
+        {field("timer-prepare", preparationSeconds, 0, 120, setPreparationSeconds,
           fr ? "Préparation (s)" : "Get ready (s)")}
         {field("timer-sets", sets, 1, 100, setSets, fr ? "Séries à faire" : "Sets to run")}
         {field("timer-rest", restSeconds, 0, 3600, setRestSeconds,
@@ -171,7 +196,7 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
       </div>}
       {big !== null ? (
         <div className="text-center">
-          <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent" aria-live="polite">{label}</p>
+          <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent" aria-live="polite">{sessionPausedAt ? t.paused : label}</p>
           <p className="mt-1 leblond-number text-6xl text-ink" role="timer" aria-live="off">{big}</p>
           {phase && phase.kind !== "ready" ? <p className="mt-1 text-xs text-ink-2">
             {fr ? "Série" : "Set"} {phase.rep} / {plan.reps}
@@ -180,6 +205,8 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
             <IconStop /> {t.timerStop}
           </button>
         </div>
+      ) : sessionPausedAt ? (
+        <p className="text-sm font-bold text-ink-2" role="status">{t.paused}</p>
       ) : state?.done ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-3">

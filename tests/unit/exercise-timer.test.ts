@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  COUNT_IN_SECONDS, restBeeps, spokenDuration, timerBeeps, timerPlan, timerState, totalSeconds,
+  COUNT_IN_SECONDS, futureTimerBeeps, restBeeps, resumeTimerStartAt, spokenDuration, timerBeeps, timerPlan, timerState, totalSeconds,
 } from "@/lib/training/timer";
 
 const T0 = Date.parse("2026-11-12T18:00:00.000Z");
@@ -26,6 +26,12 @@ describe("timerPlan", () => {
 
   it("times timed blocks (minutes)", () => {
     expect(timerPlan({ modality: "TIME", targetSeconds: 1200, targetReps: null })?.workSeconds).toBe(1200);
+  });
+
+  it("allows an immediate start when preparation is set to zero", () => {
+    const plan = timerPlan({ modality: "HOLD", targetSeconds: 2, targetReps: null }, { preparationSeconds: 0 })!;
+    expect(plan.phases).toEqual([{ kind: "work", seconds: 2, rep: 1 }]);
+    expect(timerState(plan, T0, T0)).toMatchObject({ phase: { kind: "work", rep: 1 }, remaining: 2 });
   });
 
   it("gives no timer to reps, routes, free work or a missing duration", () => {
@@ -122,6 +128,24 @@ describe("restBeeps", () => {
   it("only the beeps still to come (a rest restored late, or a short one)", () => {
     expect(restBeeps(s(60), s(58.5)).map((b) => b.tone)).toEqual(["pip", "go"]);
     expect(restBeeps(s(60), s(61))).toEqual([]);
+  });
+
+  it("resumes each phase at the same remaining time and schedules only future cues", () => {
+    const plan = timerPlan({ modality: "HOLD", targetSeconds: 2, targetReps: null },
+      { sets: 2, restSeconds: 4, preparationSeconds: 4 })!;
+    const pausedAt = s(2);
+    const resumedAt = s(12);
+    const resumedStart = resumeTimerStartAt(T0, pausedAt, resumedAt);
+    expect(timerState(plan, T0, pausedAt)).toEqual(timerState(plan, resumedStart, resumedAt));
+    expect(timerState(plan, resumedStart, resumedAt)).toMatchObject({ phase: { kind: "ready" }, remaining: 2 });
+    expect(futureTimerBeeps(plan, resumedStart, resumedAt).every((beep) => beep.at > resumedAt)).toBe(true);
+
+    const recoveryPause = s(7);
+    const recoveryResume = s(30);
+    const recoveryStart = resumeTimerStartAt(T0, recoveryPause, recoveryResume);
+    expect(timerState(plan, T0, recoveryPause)).toMatchObject({ phase: { kind: "recover", rep: 1 }, remaining: 3 });
+    expect(timerState(plan, T0, recoveryPause)).toEqual(timerState(plan, recoveryStart, recoveryResume));
+    expect(futureTimerBeeps(plan, recoveryStart, recoveryResume).every((beep) => beep.at > recoveryResume)).toBe(true);
   });
 });
 
