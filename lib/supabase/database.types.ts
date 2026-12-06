@@ -1125,6 +1125,60 @@ export type Database = {
         };
         Relationships: [];
       };
+      mobility_road_reviews: {
+        Row: {
+          id: string;
+          user_id: string;
+          enrollment_id: string;
+          week: number;
+          step_left_cm: number | null;
+          step_right_cm: number | null;
+          balance_left_s: number | null;
+          balance_right_s: number | null;
+          hip_left_reps: number | null;
+          hip_right_reps: number | null;
+          chair_reps: number | null;
+          back_pain: number | null;
+          leg_pain: number | null;
+          recovery: "BETTER" | "SAME" | "WORSE" | null;
+          notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          enrollment_id: string;
+          week: number;
+          step_left_cm?: number | null;
+          step_right_cm?: number | null;
+          balance_left_s?: number | null;
+          balance_right_s?: number | null;
+          hip_left_reps?: number | null;
+          hip_right_reps?: number | null;
+          chair_reps?: number | null;
+          back_pain?: number | null;
+          leg_pain?: number | null;
+          recovery?: "BETTER" | "SAME" | "WORSE" | null;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          step_left_cm?: number | null;
+          step_right_cm?: number | null;
+          balance_left_s?: number | null;
+          balance_right_s?: number | null;
+          hip_left_reps?: number | null;
+          hip_right_reps?: number | null;
+          chair_reps?: number | null;
+          back_pain?: number | null;
+          leg_pain?: number | null;
+          recovery?: "BETTER" | "SAME" | "WORSE" | null;
+          notes?: string;
+        };
+        Relationships: [];
+      };
       mobility_battery_sessions: {
         Row: {
           id: string;
