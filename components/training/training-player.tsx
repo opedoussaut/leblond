@@ -85,6 +85,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   const [finishing, setFinishing] = useState(false);
   const [, start] = useTransition();
   const [sound, setSound] = useSoundSetting();
+  const [timerSequenceActive, setTimerSequenceActive] = useState(false);
   // The rest's beeps, scheduled when it starts; cancelled when it is skipped or the page closes.
   const restBeepsCancel = useRef<(() => void) | null>(null);
 
@@ -175,7 +176,8 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
     if (!current) return;
     const set: TrainingSet = { id: "pending-" + nextSetIndex, setIndex: nextSetIndex, ...values, completed: true, notes: "" };
     patchExercise(current.id, (e) => ({ ...e, sets: [...e.sets, set] }));
-    if (current.restSeconds) startRest(current.restSeconds);
+    // The automatic multi-set timer already owns its rest cues while running.
+    if (current.restSeconds && !timerSequenceActive) startRest(current.restSeconds);
     const input: SaveSetInput = {
       exerciseId: current.id, setIndex: set.setIndex, reps: set.reps, seconds: set.seconds,
       loadKg: set.loadKg, edgeMm: set.edgeMm ?? null, completed: true, notes: "",
@@ -366,7 +368,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
       <div className="mt-5 border-t border-line pt-5">
         <h3 className="text-sm font-bold">{t.set} {current.instructions.perHand ? Math.ceil(nextSetIndex / 2) : nextSetIndex}{current.targetSets ? ` / ${current.targetSets}` : ""}</h3>
         {/* Holds, hangs, stretches, repeaters, timed blocks: a timer that beeps. New for every set. */}
-        <EffortTimer key={current.id} locale={locale} exercise={current} sound={sound} />
+        <EffortTimer key={current.id} locale={locale} exercise={current} sound={sound} onRunningChange={setTimerSequenceActive} />
         {mob ? <MobilitySetLogger key={current.id} locale={locale} exercise={current} onLog={logSet} />
           : <SetLogger key={current.id} locale={locale} exercise={current} onLog={logSet} />}
         <h3 className="mt-5 text-xs font-bold uppercase tracking-[0.12em] text-ink-3">{t.completedSets}</h3>
