@@ -780,7 +780,12 @@ test("B — guided climber: assess, plan, schedule, execute, review, reassess", 
   await page.getByRole("button", { name: /Exercice suivant/ }).click();
   await expect(page.getByRole("heading", { name: "Suspensions lourdes" })).toBeVisible();
   // Hands on the hangboard, eyes off the phone: 3, 2, 1, a beep to start, a beep at the end.
-  const hangTimer = page.getByRole("region", { name: "Chrono de l’exercice" });
+  const hangTimer = page.getByRole("region", { name: "Chrono de l’exercice" }).last();
+  // This method defaults to its full prescribed set count; reduce it so this
+  // audio check exercises exactly one 10-second effort after a three-second prep.
+  await hangTimer.getByLabel("Préparation (s)").fill("3");
+  await hangTimer.getByLabel("Séries à faire").fill("1");
+  await hangTimer.getByLabel("Repos (s)").fill("0");
   await page.evaluate(() => { (window as unknown as { __lbTones: number[] }).__lbTones = []; });
   await hangTimer.getByRole("button", { name: "Lancer le chrono · 10 s" }).click();
   await expect(hangTimer.getByText("Prêt…")).toBeVisible();
@@ -802,7 +807,7 @@ test("B — guided climber: assess, plan, schedule, execute, review, reassess", 
   await page.getByRole("button", { name: /Valider la série/ }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Série 2" })).toBeVisible();
   await page.getByRole("button", { name: /Pause/ }).click();
-  await expect(page.getByText("En pause")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Lecteur de séance" }).getByText("En pause")).toBeVisible();
   await page.getByRole("button", { name: /Reprendre/ }).click();
   await expect(page.getByText("Temps actif")).toBeVisible();
   await page.waitForTimeout(500);

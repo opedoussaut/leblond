@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, BellOff } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fmt, type Locale } from "@/lib/i18n";
 import { trainingSessionDictionary } from "@/lib/i18n/training-session";
 import { scheduleBeeps, setSoundEnabled, soundEnabled, unlockSound } from "@/lib/training/beeper";
@@ -80,6 +80,7 @@ function useIsIos() {
 export function EffortTimer({ locale, exercise, sound, sessionPausedAt, onRunningChange }: { locale: Locale; exercise: TrainingExercise; sound: boolean; sessionPausedAt: string | null; onRunningChange?: (running: boolean) => void }) {
   const t = trainingSessionDictionary(locale);
   const fr = locale !== "en";
+  const fieldPrefix = useId();
   const defaultSets = Math.min(100, Math.max(1,
     exercise.modality === "INTERVALS" ? exercise.targetReps ?? 1 : exercise.targetSets ?? 1));
   const [sets, setSets] = useState(defaultSets);
@@ -161,7 +162,8 @@ export function EffortTimer({ locale, exercise, sound, sessionPausedAt, onRunnin
   const label = phase
     ? phase.kind === "ready" ? t.timerReady
       : phase.kind === "recover" ? fmt(t.timerRecover, { n: phase.rep, total: plan.reps })
-        : fmt(t.timerWork, { n: phase.rep, total: plan.reps })
+        : plan.modality === "INTERVALS" ? fmt(t.timerWork, { n: phase.rep, total: plan.reps })
+          : plan.modality === "TIME" ? t.timerGo : t.timerHold
     : "";
   const big = state && !state.done
     ? (state.remaining >= 60
@@ -188,10 +190,10 @@ export function EffortTimer({ locale, exercise, sound, sessionPausedAt, onRunnin
   return (
     <section aria-label={t.timerLabel} className="mt-4 rounded-2xl border border-line bg-surface-2 p-4">
       {!running && !sessionPausedAt && <div className="mb-4 grid grid-cols-3 gap-3">
-        {field("timer-prepare", preparationSeconds, 0, 120, setPreparationSeconds,
+        {field(`${fieldPrefix}-timer-prepare`, preparationSeconds, 0, 120, setPreparationSeconds,
           fr ? "Préparation (s)" : "Get ready (s)")}
-        {field("timer-sets", sets, 1, 100, setSets, fr ? "Séries à faire" : "Sets to run")}
-        {field("timer-rest", restSeconds, 0, 3600, setRestSeconds,
+        {field(`${fieldPrefix}-timer-sets`, sets, 1, 100, setSets, fr ? "Séries à faire" : "Sets to run")}
+        {field(`${fieldPrefix}-timer-rest`, restSeconds, 0, 3600, setRestSeconds,
           fr ? "Repos (s)" : "Rest (s)")}
       </div>}
       {big !== null ? (
