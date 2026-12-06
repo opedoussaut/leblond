@@ -151,7 +151,12 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
         className={fieldClass}
         onChange={(e) => {
           const n = Number(e.target.value);
-          if (e.target.value !== "" && Number.isFinite(n)) setter(Math.max(min, Math.min(max, Math.round(n))));
+          if (e.target.value !== "" && Number.isFinite(n)) {
+            cancel.current?.();
+            cancel.current = null;
+            setStartAt(null);
+            setter(Math.max(min, Math.min(max, Math.round(n))));
+          }
         }} />
     </label>;
 
