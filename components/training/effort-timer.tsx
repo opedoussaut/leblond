@@ -158,7 +158,7 @@ export function EffortTimer({ locale, exercise, sound, onRunningChange }: { loca
   return (
     <section aria-label={t.timerLabel} className="mt-4 rounded-2xl border border-line bg-surface-2 p-4">
       {!running && <div className="mb-4 grid grid-cols-3 gap-3">
-        {field("timer-prepare", preparationSeconds, 0, 120, setPreparationSeconds,
+        {field("timer-prepare", preparationSeconds, 15, 120, setPreparationSeconds,
           fr ? "Préparation (s)" : "Get ready (s)")}
         {field("timer-sets", sets, 1, 100, setSets, fr ? "Séries à faire" : "Sets to run")}
         {field("timer-rest", restSeconds, 0, 3600, setRestSeconds,
