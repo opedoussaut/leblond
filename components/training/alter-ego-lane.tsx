@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { positionAt, timelineSeconds, type Phase } from "@/lib/analytics/alter-ego";
 import { raceMargin, type RivalPortrait as RivalPortraitId } from "@/lib/analytics/rival";
 import { rivalDictionary } from "@/lib/i18n/rival";
-import { scheduleBeeps } from "@/lib/training/beeper";
 import { RivalPortrait } from "./rival-portrait";
 import { ProfilePicture } from "./profile-picture";
 import { fmt, type Locale } from "@/lib/i18n";
@@ -34,16 +32,6 @@ export function AlterEgoLane({ locale, name, phases, exerciseNames, elapsed, you
   const lead = youFraction - at.fraction;
   const leader = lead > LEAD_MARGIN ? "you" : lead < -LEAD_MARGIN ? "ego" : "level";
   const verdict = leader === "you" ? t.laneYouAhead : leader === "ego" ? fmt(t.laneEgoAhead, { name }) : t.laneLevel;
-
-  // Its own sound when it passes you. Set ends stay
-  // silent so they are never mistaken for the player's own timer beeps.
-  const previous = useRef<string | null>(null);
-  useEffect(() => {
-    const before = previous.current;
-    previous.current = leader;
-    if (before === null || !total) return;
-    if (leader === "ego" && before !== "ego") scheduleBeeps([{ at: Date.now(), tone: "rival" }]);
-  }, [leader, total]);
 
   if (!total) return null;
   const finished = youFraction >= 1;

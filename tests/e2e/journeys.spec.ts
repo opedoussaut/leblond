@@ -780,7 +780,12 @@ test("B — guided climber: assess, plan, schedule, execute, review, reassess", 
   await page.getByRole("button", { name: /Exercice suivant/ }).click();
   await expect(page.getByRole("heading", { name: "Suspensions lourdes" })).toBeVisible();
   // Hands on the hangboard, eyes off the phone: 3, 2, 1, a beep to start, a beep at the end.
-  const hangTimer = page.getByRole("region", { name: "Chrono de l’exercice" });
+  const hangTimer = page.getByRole("region", { name: "Chrono de l’exercice" }).last();
+  // This method defaults to its full prescribed set count; reduce it so this
+  // audio check exercises exactly one 10-second effort after a three-second prep.
+  await hangTimer.getByLabel("Préparation (s)").fill("3");
+  await hangTimer.getByLabel("Séries à faire").fill("1");
+  await hangTimer.getByLabel("Repos (s)").fill("0");
   await page.evaluate(() => { (window as unknown as { __lbTones: number[] }).__lbTones = []; });
   await hangTimer.getByRole("button", { name: "Lancer le chrono · 10 s" }).click();
   await expect(hangTimer.getByText("Prêt…")).toBeVisible();
@@ -802,7 +807,7 @@ test("B — guided climber: assess, plan, schedule, execute, review, reassess", 
   await page.getByRole("button", { name: /Valider la série/ }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Série 2" })).toBeVisible();
   await page.getByRole("button", { name: /Pause/ }).click();
-  await expect(page.getByText("En pause")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Lecteur de séance" }).getByText("En pause")).toBeVisible();
   await page.getByRole("button", { name: /Reprendre/ }).click();
   await expect(page.getByText("Temps actif")).toBeVisible();
   await page.waitForTimeout(500);
@@ -1239,7 +1244,7 @@ test("H — coach sessions: a personal key lets the coach add a session, the cli
     exercises: [
       { block: "WARMUP", name: "Écartés à l’élastique", sets: 2, reps: 15, restAfterSeconds: 120, musclewiki: "band-pull-apart" },
       { block: "MAIN", name: "Tractions lestées", sets: 4, reps: 5, restSeconds: 150, load: "poids du corps", musclewiki: "weighted-pull-ups" },
-      { block: "COOLDOWN", name: "Squat profond tenu", modality: "HOLD", sets: 3, seconds: 30 },
+      { block: "COOLDOWN", name: "Squat profond tenu", modality: "HOLD", sets: 3, seconds: 2, restSeconds: 30 },
     ],
     sources: [{ label: "MuscleWiki", url: "https://musclewiki.com" }],
   } });
@@ -1275,12 +1280,70 @@ test("H — coach sessions: a personal key lets the coach add a session, the cli
   await expect(timer.getByText("Ensuite : Tractions lestées")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tractions lestées" })).toBeVisible();
 
-  // Finish it: one training séance runs at a time.
-  await page.getByRole("button", { name: "Terminer la séance", exact: true }).last().click();
-  const finish = page.getByRole("form", { name: "Terminer la séance" });
-  await finish.getByRole("button", { name: "7", exact: true }).click();
-  await finish.getByRole("button", { name: "Enregistrer et terminer" }).click();
+  // Session rest is frozen while paused and continues from its exact remaining time.
+  const sessionRestClock = page.getByText("2:00", { exact: true });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reprendre", exact: true })).toBeVisible();
+  await expect(sessionRestClock).toBeVisible();
+  await page.waitForTimeout(1200);
+  await expect(sessionRestClock).toBeVisible();
+  await page.getByRole("button", { name: "Reprendre", exact: true }).click();
+  await expect(timer.getByText("1:59", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Passer le repos", exact: true }).click();
+
+  // Pause freezes preparation and internal recovery without replaying expired cues.
+  await page.getByRole("button", { name: "Exercice suivant" }).click();
+  await expect(page.getByRole("heading", { name: "Squat profond tenu" })).toBeVisible();
+  const effort = page.getByRole("region", { name: "Chrono de l’exercice" });
+  const effortClock = effort.getByRole("timer");
+  const setHeading = (n: number) => page.getByRole("heading", { name: "Série " + n + " / 3", exact: true });
+  await expect(effort.getByLabel("Préparation (s)")).toHaveValue("15");
+  await effort.getByLabel("Préparation (s)").fill("4");
+  await effort.getByLabel("Séries à faire").fill("2");
+  await effort.getByLabel("Repos (s)").fill("4");
+  await effort.getByRole("button", { name: /Lancer le chrono/ }).click();
+  await expect(effortClock).toHaveText("4");
+  await page.waitForTimeout(1100);
+  await expect(effortClock).toHaveText("3");
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(effort.getByText("En pause", { exact: true })).toBeVisible();
+  const preparationRemaining = await effortClock.textContent();
+  await page.waitForTimeout(1200);
+  await expect(effortClock).toHaveText(preparationRemaining!);
+  await page.getByRole("button", { name: "Reprendre", exact: true }).click();
+  await expect.poll(() => effortClock.textContent()).not.toBe(preparationRemaining);
+  await expect(setHeading(1)).toBeVisible();
+  await expect(effort.getByText("Récup 1/2", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(effort.getByText("En pause", { exact: true })).toBeVisible();
+  const recoveryRemaining = await effortClock.textContent();
+  await page.waitForTimeout(1200);
+  await expect(effortClock).toHaveText(recoveryRemaining!);
+  await page.getByRole("button", { name: "Reprendre", exact: true }).click();
+  await expect.poll(() => effortClock.textContent()).not.toBe(recoveryRemaining);
+  await page.getByRole("button", { name: "Valider la série" }).click();
+  await expect(setHeading(2)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Passer le repos" })).toHaveCount(0);
+  await expect(page.getByText("Enregistré", { exact: true })).toBeVisible();
+  // Leaving the route cancels scheduled cues; returning does not resurrect an orphan timer.
+  const sessionUrl = page.url();
+  await page.goto("/home");
+  await page.goto(sessionUrl);
+  const resumedEffort = page.getByRole("region", { name: "Chrono de l’exercice" });
+  await expect(resumedEffort).toBeVisible();
+  await expect(resumedEffort.getByRole("timer")).toHaveCount(0);
+  await expect(resumedEffort.getByRole("button", { name: /Lancer le chrono/ })).toBeVisible();
+
+  // An interruption also unmounts a running timer while preserving the logged set.
+  await resumedEffort.getByLabel("Préparation (s)").fill("0");
+  await resumedEffort.getByLabel("Séries à faire").fill("1");
+  await resumedEffort.getByRole("button", { name: /Lancer le chrono/ }).click();
+  await expect(resumedEffort.getByRole("timer")).toBeVisible();
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Interrompre", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Résumé de la séance" })).toBeVisible();
+  await expect(resumedEffort).toHaveCount(0);
+  await expect(page.getByRole("cell").filter({ hasText: "2 s" }).last()).toBeVisible();
 
   // A family: several levels and durations of one session fold into one card of the picker.
   const family = (level: string, label: string, rank: number) => ({
