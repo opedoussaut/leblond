@@ -7,7 +7,7 @@ import type { Modality } from "./session-templates";
  */
 
 /** "3, 2, 1, go" before the effort. */
-export const COUNT_IN_SECONDS = 3;
+export const COUNT_IN_SECONDS = 15;
 /** Recovery between interval reps (7:3 repeaters), as in the session estimates. */
 export const INTERVAL_RECOVERY_SECONDS = 3;
 /** Short pips announce the end of phases at least this long (not of 7 s repeaters). */
@@ -24,16 +24,23 @@ export type Tone = "pip" | "go" | "stop" | "end" | "rival";
 export type Beep = { at: number; tone: Tone };
 
 /** The timer a timed exercise gets (holds, timed blocks, intervals), or null (reps, routes, free). */
-export function timerPlan(e: { modality: Modality; targetSeconds: number | null; targetReps: number | null }): TimerPlan | null {
+export type TimerOptions = { sets?: number; restSeconds?: number; preparationSeconds?: number };
+
+/** Each workout can override the number of cycles and recovery, without editing the saved exercise prescription. */
+export function timerPlan(e: { modality: Modality; targetSeconds: number | null; targetReps: number | null; targetSets?: number | null; restSeconds?: number | null }, options: TimerOptions = {}): TimerPlan | null {
   const work = Math.min(MAX_SECONDS, Math.round(e.targetSeconds ?? 0));
   if (work <= 0) return null;
-  if (e.modality === "HOLD" || e.modality === "TIME") return build(e.modality, 1, work, 0);
-  if (e.modality === "INTERVALS") return build(e.modality, Math.min(100, Math.max(1, e.targetReps ?? 1)), work, INTERVAL_RECOVERY_SECONDS);
+  const defaultSets = e.modality === "INTERVALS" ? e.targetReps ?? 1 : e.targetSets ?? 1;
+  const sets = Math.min(100, Math.max(1, Math.round(options.sets ?? defaultSets)));
+  const defaultRest = e.modality === "INTERVALS" ? INTERVAL_RECOVERY_SECONDS : e.restSeconds ?? 15;
+  const rest = Math.min(3600, Math.max(0, Math.round(options.restSeconds ?? defaultRest)));
+  const preparation = Math.min(120, Math.max(0, Math.round(options.preparationSeconds ?? COUNT_IN_SECONDS)));
+  if (e.modality === "HOLD" || e.modality === "TIME" || e.modality === "INTERVALS") return build(e.modality, sets, work, rest, preparation);
   return null;
 }
 
-function build(modality: Modality, reps: number, workSeconds: number, recoverSeconds: number): TimerPlan {
-  const phases: Phase[] = [{ kind: "ready", seconds: COUNT_IN_SECONDS, rep: 0 }];
+function build(modality: Modality, reps: number, workSeconds: number, recoverSeconds: number, preparationSeconds: number): TimerPlan {
+  const phases: Phase[] = preparationSeconds > 0 ? [{ kind: "ready", seconds: preparationSeconds, rep: 0 }] : [];
   for (let rep = 1; rep <= reps; rep++) {
     phases.push({ kind: "work", seconds: workSeconds, rep });
     if (rep < reps && recoverSeconds > 0) phases.push({ kind: "recover", seconds: recoverSeconds, rep });
@@ -55,7 +62,8 @@ export function timerBeeps(plan: TimerPlan, startAt: number): Beep[] {
   let t = startAt;
   plan.phases.forEach((p, i) => {
     if (p.kind === "ready") {
-      for (let s = 0; s < p.seconds; s++) beeps.push({ at: t + s * 1000, tone: "pip" });
+      // Long preparation is silent until the last three seconds.
+      for (let s = Math.max(0, p.seconds - 3); s < p.seconds; s++) beeps.push({ at: t + s * 1000, tone: "pip" });
     } else {
       // The tone that opens this phase (the one closing the count-in is this phase's "go").
       beeps.push({ at: t, tone: p.kind === "work" ? "go" : "stop" });
