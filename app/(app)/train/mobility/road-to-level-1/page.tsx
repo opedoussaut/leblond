@@ -6,6 +6,7 @@ import { mobilityRoadDictionary } from "@/lib/i18n/mobility-road";
 import { roadCurrentWeek, roadWeeks } from "@/lib/training/mobility-rebuild/roadmap";
 import { loadRoadReviews } from "@/lib/data/mobility-road";
 import { MobilityRoadReview } from "@/components/training/mobility-road-review";
+import { MobilityRoadContinuation } from "@/components/training/mobility-road-continuation";
 import { PageHeader } from "@/components/ui/card";
 import { buttonClass, linkClass } from "@/components/ui/button";
 import { PAGE_ICONS } from "@/components/layout/nav-icons";
@@ -66,6 +67,7 @@ export default async function MobilityRoadPage() {
         </table>
       </div>
     </section> : null}
+    <MobilityRoadContinuation locale={locale} clinicalReviewOn={rebuild?.enrollment.clinicalReviewOn ?? null} />
     <section className="space-y-3">
       <h2 className="text-lg font-bold">{t.calendar}{current >= 1 && current <= 24 ? ` · ${t.current}: ${current}` : ""}</h2>
       {!startedOn ? <p className="text-sm text-ink-2">{t.legacy}</p> : <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
