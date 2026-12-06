@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { egoTimeline } from "@/lib/analytics/alter-ego";
 import {
   changeTrainingStatus, completeTrainingSession, deleteTrainingSet, pauseTrainingSession,
@@ -85,19 +85,18 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   const [finishing, setFinishing] = useState(false);
   const [, start] = useTransition();
   const [sound, setSound] = useSoundSetting();
-  const [timerSequenceActive, setTimerSequenceActive] = useState(false);
   // The rest's beeps, scheduled when it starts; cancelled when it is skipped or the page closes.
   const restBeepsCancel = useRef<(() => void) | null>(null);
 
-  // A timed multi-set sequence owns its recovery cues. Cancel an unrelated
-  // session rest timer to avoid double/countdown beeps from two clocks.
-  useEffect(() => {
-    if (!timerSequenceActive) return;
+  const timerActiveRef = useRef(false);
+  const handleTimerRunningChange = useCallback((active: boolean) => {
+    timerActiveRef.current = active;
+    if (!active) return;
     restBeepsCancel.current?.();
     restBeepsCancel.current = null;
     setRestEndsAt(null);
     writeRest(session.id, null);
-  }, [timerSequenceActive, session.id]);
+  }, [session.id]);
 
   const current = exercises[index];
   const nextSetIndex = (current?.sets.reduce((m, s) => Math.max(m, s.setIndex), 0) ?? 0) + 1;
@@ -187,7 +186,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
     const set: TrainingSet = { id: "pending-" + nextSetIndex, setIndex: nextSetIndex, ...values, completed: true, notes: "" };
     patchExercise(current.id, (e) => ({ ...e, sets: [...e.sets, set] }));
     // The automatic multi-set timer already owns its rest cues while running.
-    if (current.restSeconds && !timerSequenceActive) startRest(current.restSeconds);
+    if (current.restSeconds && !timerActiveRef.current) startRest(current.restSeconds);
     const input: SaveSetInput = {
       exerciseId: current.id, setIndex: set.setIndex, reps: set.reps, seconds: set.seconds,
       loadKg: set.loadKg, edgeMm: set.edgeMm ?? null, completed: true, notes: "",
@@ -378,7 +377,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
       <div className="mt-5 border-t border-line pt-5">
         <h3 className="text-sm font-bold">{t.set} {current.instructions.perHand ? Math.ceil(nextSetIndex / 2) : nextSetIndex}{current.targetSets ? ` / ${current.targetSets}` : ""}</h3>
         {/* Holds, hangs, stretches, repeaters, timed blocks: a timer that beeps. New for every set. */}
-        <EffortTimer key={current.id} locale={locale} exercise={current} sound={sound} onRunningChange={setTimerSequenceActive} />
+        <EffortTimer key={current.id} locale={locale} exercise={current} sound={sound} onRunningChange={handleTimerRunningChange} />
         {mob ? <MobilitySetLogger key={current.id} locale={locale} exercise={current} onLog={logSet} />
           : <SetLogger key={current.id} locale={locale} exercise={current} onLog={logSet} />}
         <h3 className="mt-5 text-xs font-bold uppercase tracking-[0.12em] text-ink-3">{t.completedSets}</h3>
