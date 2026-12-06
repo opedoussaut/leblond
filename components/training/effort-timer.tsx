@@ -77,7 +77,7 @@ function useIsIos() {
  * block: "3, 2, 1, go", the effort, then a beep at the end. Remounted for every
  * set, which also cancels beeps still to come.
  */
-export function EffortTimer({ locale, exercise, sound }: { locale: Locale; exercise: TrainingExercise; sound: boolean }) {
+export function EffortTimer({ locale, exercise, sound, onRunningChange }: { locale: Locale; exercise: TrainingExercise; sound: boolean; onRunningChange?: (running: boolean) => void }) {
   const t = trainingSessionDictionary(locale);
   const fr = locale !== "en";
   const defaultSets = Math.min(100, Math.max(1,
@@ -102,6 +102,10 @@ export function EffortTimer({ locale, exercise, sound }: { locale: Locale; exerc
   const state = plan && startAt !== null ? timerState(plan, startAt, now) : null;
   const running = !!state && !state.done;
   useWakeLock(running);
+  useEffect(() => {
+    onRunningChange?.(running);
+    return () => onRunningChange?.(false);
+  }, [running, onRunningChange]);
 
   useEffect(() => {
     if (!running) return;
