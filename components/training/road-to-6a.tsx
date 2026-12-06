@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Play } from "lucide-react";
 import { createTrainingSession } from "@/lib/actions/training-sessions";
-import { rescheduleRoadMissed, saveHomeEquipment, setRoadConfig, startRoadToSixA, updateRoadGoal } from "@/lib/actions/road-to-6a";
+import { rescheduleRoadMissed, restartRoadToSixA, saveHomeEquipment, setRoadConfig, startRoadToSixA, updateRoadGoal } from "@/lib/actions/road-to-6a";
 import { HOME_EQUIPMENT, type HomeEquipment } from "@/lib/training/road-to-6a/equipment";
 import { fmt, type Locale } from "@/lib/i18n";
 import { roadDictionary } from "@/lib/i18n/road-to-6a";
@@ -171,5 +171,22 @@ export function RoadRescheduleButton({ locale, today }: { locale: Locale; today:
         if (r.ok) router.refresh();
       })}>{d.rescheduleCta}</button>
     {message ? <p role={message.ok ? "status" : "alert"} className={cn("text-sm font-semibold", message.ok ? "text-ink-2" : "text-danger")}>{message.text}</p> : null}
+  </div>;
+}
+
+/** Starts the goal again from week 1 with the revised programme (the history stays). */
+export function RoadRestartButton({ locale, startsOn, startLabel }: { locale: Locale; startsOn: string; startLabel: string }) {
+  const d = roadDictionary(locale);
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState(false);
+  return <div className="space-y-2">
+    <button type="button" disabled={pending} className={buttonClass("primary", "md")}
+      onClick={() => start(async () => {
+        setError(false);
+        const r = await restartRoadToSixA({ startsOn });
+        if (r.ok) router.refresh(); else setError(true);
+      })}>{fmt(d.revisedCta, { date: startLabel })}</button>
+    {error ? <p role="alert" className="text-sm font-semibold text-danger">{d.revisedError}</p> : null}
   </div>;
 }

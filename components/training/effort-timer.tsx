@@ -1,12 +1,13 @@
 "use client";
 
 import { Bell, BellOff } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fmt, type Locale } from "@/lib/i18n";
 import { trainingSessionDictionary } from "@/lib/i18n/training-session";
 import { scheduleBeeps, setSoundEnabled, soundEnabled, unlockSound } from "@/lib/training/beeper";
 import type { TrainingExercise } from "@/lib/training/sessions";
-import { spokenDuration, timerBeeps, timerPlan, timerState } from "@/lib/training/timer";
+import { COUNT_IN_SECONDS, futureTimerBeeps, resumeTimerStartAt, spokenDuration, timerBeeps, timerPlan, timerState } from "@/lib/training/timer";
+import { fieldClass } from "@/components/ui/field";
 import { IconAgain, IconCheck, IconPlay, IconStop } from "@/components/ui/icons";
 import { buttonClass, iconButtonClass } from "@/components/ui/button";
 
@@ -76,33 +77,70 @@ function useIsIos() {
  * block: "3, 2, 1, go", the effort, then a beep at the end. Remounted for every
  * set, which also cancels beeps still to come.
  */
-export function EffortTimer({ locale, exercise, sound }: { locale: Locale; exercise: TrainingExercise; sound: boolean }) {
+export function EffortTimer({ locale, exercise, sound, sessionPausedAt, onRunningChange }: { locale: Locale; exercise: TrainingExercise; sound: boolean; sessionPausedAt: string | null; onRunningChange?: (running: boolean) => void }) {
   const t = trainingSessionDictionary(locale);
+  const fr = locale !== "en";
+  const fieldPrefix = useId();
+  const defaultSets = Math.min(100, Math.max(1,
+    exercise.modality === "INTERVALS" ? exercise.targetReps ?? 1 : exercise.targetSets ?? 1));
+  const [sets, setSets] = useState(defaultSets);
+  const [restSeconds, setRestSeconds] = useState(
+    exercise.modality === "INTERVALS" ? 3 : exercise.restSeconds ?? 15,
+  );
+  const [preparationSeconds, setPreparationSeconds] = useState(COUNT_IN_SECONDS);
   const plan = useMemo(
-    () => timerPlan({ modality: exercise.modality, targetSeconds: exercise.targetSeconds, targetReps: exercise.targetReps }),
-    [exercise.modality, exercise.targetSeconds, exercise.targetReps],
+    () => timerPlan({
+      modality: exercise.modality, targetSeconds: exercise.targetSeconds,
+      targetReps: exercise.targetReps, targetSets: exercise.targetSets, restSeconds: exercise.restSeconds,
+    }, { sets, restSeconds, preparationSeconds }),
+    [exercise.modality, exercise.targetSeconds, exercise.targetReps, exercise.targetSets,
+      exercise.restSeconds, sets, restSeconds, preparationSeconds],
   );
   const [startAt, setStartAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   const cancel = useRef<(() => void) | null>(null);
+  const timerPausedAt = useRef<number | null>(null);
   const ios = useIsIos();
-
-  const state = plan && startAt !== null ? timerState(plan, startAt, now) : null;
-  const running = !!state && !state.done;
+  const pausedAtMs = sessionPausedAt ? Date.parse(sessionPausedAt) : null;
+  const state = plan && startAt !== null ? timerState(plan, startAt, pausedAtMs ?? now) : null;
+  const running = !sessionPausedAt && !!state && !state.done;
   useWakeLock(running);
+  useEffect(() => {
+    onRunningChange?.(running);
+    return () => onRunningChange?.(false);
+  }, [running, onRunningChange]);
 
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(id);
   }, [running]);
-  // Leaving the set (logged, another exercise) silences what is left.
   useEffect(() => () => cancel.current?.(), []);
+  useEffect(() => {
+    if (sessionPausedAt && startAt !== null && timerPausedAt.current === null) {
+      const paused = pausedAtMs ?? Date.now();
+      timerPausedAt.current = paused;
+      cancel.current?.();
+      cancel.current = null;
+      setNow(paused);
+      return;
+    }
+    if (!sessionPausedAt && timerPausedAt.current !== null) {
+      const paused = timerPausedAt.current;
+      timerPausedAt.current = null;
+      if (startAt === null || !plan) return;
+      const resumedAt = Date.now();
+      const resumedStartAt = resumeTimerStartAt(startAt, paused, resumedAt);
+      cancel.current?.();
+      cancel.current = scheduleBeeps(futureTimerBeeps(plan, resumedStartAt, resumedAt));
+      setStartAt(resumedStartAt);
+      setNow(resumedAt);
+    }
+  }, [sessionPausedAt, pausedAtMs, plan, startAt]);
 
   if (!plan) return null;
-
   function start() {
-    if (!plan) return;
+    if (!plan || sessionPausedAt) return;
     unlockSound();
     cancel.current?.();
     const at = Date.now();
@@ -113,47 +151,83 @@ export function EffortTimer({ locale, exercise, sound }: { locale: Locale; exerc
   function stop() {
     cancel.current?.();
     cancel.current = null;
+    timerPausedAt.current = null;
     setStartAt(null);
+    setNow(0);
   }
-
-  const what = plan.modality === "INTERVALS"
-    ? fmt(t.timerIntervals, { reps: plan.reps, on: plan.workSeconds, off: plan.recoverSeconds })
+  const what = sets > 1
+    ? fmt(t.timerIntervals, { reps: sets, on: plan.workSeconds, off: restSeconds })
     : spokenDuration(plan.workSeconds);
-
-  let label = "";
-  if (state && !state.done) {
-    const p = state.phase;
-    label = p.kind === "ready" ? t.timerReady
-      : p.kind === "recover" ? fmt(t.timerRecover, { n: p.rep, total: plan.reps })
-        : plan.modality === "INTERVALS" ? fmt(t.timerWork, { n: p.rep, total: plan.reps })
-          : plan.modality === "TIME" ? t.timerGo : t.timerHold;
-  }
+  const phase = state && !state.done ? state.phase : null;
+  const label = phase
+    ? phase.kind === "ready" ? t.timerReady
+      : phase.kind === "recover" ? fmt(t.timerRecover, { n: phase.rep, total: plan.reps })
+        : plan.modality === "INTERVALS" ? fmt(t.timerWork, { n: phase.rep, total: plan.reps })
+          : plan.modality === "TIME" ? t.timerGo : t.timerHold
+    : "";
   const big = state && !state.done
-    ? (state.remaining >= 60 ? `${Math.floor(state.remaining / 60)}:${String(state.remaining % 60).padStart(2, "0")}` : String(state.remaining))
+    ? (state.remaining >= 60
+      ? `${Math.floor(state.remaining / 60)}:${String(state.remaining % 60).padStart(2, "0")}`
+      : String(state.remaining))
     : null;
+  const field = (id: string, value: number, min: number, max: number, setter: (n: number) => void, label: string) =>
+    <label className="block text-sm font-semibold" htmlFor={id}>
+      {label}
+      <input id={id} type="number" inputMode="numeric" min={min} max={max} step={1} value={value}
+        disabled={running || !!sessionPausedAt}
+        className={fieldClass}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (e.target.value !== "" && Number.isFinite(n)) {
+            cancel.current?.();
+            cancel.current = null;
+            setStartAt(null);
+            setter(Math.max(min, Math.min(max, Math.round(n))));
+          }
+        }} />
+    </label>;
 
   return (
     <section aria-label={t.timerLabel} className="mt-4 rounded-2xl border border-line bg-surface-2 p-4">
+      {!running && !sessionPausedAt && <div className="mb-4 grid grid-cols-3 gap-3">
+        {field(`${fieldPrefix}-timer-prepare`, preparationSeconds, 0, 120, setPreparationSeconds,
+          fr ? "Préparation (s)" : "Get ready (s)")}
+        {field(`${fieldPrefix}-timer-sets`, sets, 1, 100, setSets, fr ? "Séries à faire" : "Sets to run")}
+        {field(`${fieldPrefix}-timer-rest`, restSeconds, 0, 3600, setRestSeconds,
+          fr ? "Repos (s)" : "Rest (s)")}
+      </div>}
       {big !== null ? (
         <div className="text-center">
-          <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent" aria-live="polite">{label}</p>
-          <p className="mt-1 leblond-number text-6xl text-ink">{big}</p>
+          <p className="text-sm font-bold uppercase tracking-[0.12em] text-accent" aria-live="polite">{sessionPausedAt ? t.paused : label}</p>
+          <p className="mt-1 leblond-number text-6xl text-ink" role="timer" aria-live="off">{big}</p>
+          {phase && phase.kind !== "ready" ? <p className="mt-1 text-xs text-ink-2">
+            {fr ? "Série" : "Set"} {phase.rep} / {plan.reps}
+          </p> : null}
           <button type="button" onClick={stop} className={buttonClass("secondary", "md", "mt-3")}>
             <IconStop /> {t.timerStop}
           </button>
         </div>
+      ) : sessionPausedAt ? (
+        <p className="text-sm font-bold text-ink-2" role="status">{t.paused}</p>
       ) : state?.done ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-base font-black text-accent" role="status"><IconCheck /> {t.timerDone}</p>
-          <button type="button" onClick={start} className={buttonClass("secondary", "md")}><IconAgain /> {t.timerAgain}</button>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-base font-black text-accent" role="status"><IconCheck /> {t.timerDone}</p>
+            <button type="button" onClick={start} className={buttonClass("secondary", "md")}><IconAgain /> {t.timerAgain}</button>
+          </div>
+          <p className="text-xs text-ink-2">{fr
+            ? "Le chrono n'enregistre pas automatiquement les séries. Valide les séries effectuées ci-dessous."
+            : "Timer runs do not automatically log sets. Record completed sets below."}</p>
         </div>
       ) : (
         <>
-          <button type="button" onClick={start}
-            className={buttonClass("primary", "xl", "w-full")}>
+          <button type="button" onClick={start} className={buttonClass("primary", "xl", "w-full")}>
             <IconPlay /> {fmt(t.timerStart, { what })}
           </button>
-          <p className="mt-2 text-xs text-ink-2">{sound ? t.timerHint : t.timerSilent}</p>
+          <p className="mt-2 text-xs text-ink-2">{sound
+            ? (fr ? "Préparation silencieuse, trois bips avant le départ, puis signaux effort/repos/fin."
+              : "Quiet preparation, three countdown ticks, then work/rest/end cues.")
+            : t.timerSilent}</p>
           {sound && ios ? <p className="mt-1 text-xs text-ink-3">{t.iosSilent}</p> : null}
         </>
       )}
