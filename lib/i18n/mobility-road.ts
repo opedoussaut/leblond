@@ -21,8 +21,8 @@ const fr = {
     ["Transférer", "Travailler la pose précise du pied sur des supports bas et stables."],
     ["Consolider", "Répéter les gestes utiles sans compensation ni aggravation des symptômes."],
     ["Évaluer", "Comparer les résultats à la première semaine et décider des objectifs suivants avec le professionnel."],
-  ] as const,
-  checks: ["Pose de pied confortable (cm / chaque côté)", "Contrôle de hanche (petite amplitude)", "Équilibre avec appui (s / chaque côté)", "Lever de chaise standardisé", "Symptômes et récupération le lendemain"] as const,
+  ],
+  checks: ["Pose de pied confortable (cm / chaque côté)", "Contrôle de hanche (petite amplitude)", "Équilibre avec appui (s / chaque côté)", "Lever de chaise standardisé", "Symptômes et récupération le lendemain"],
 };
 const en: typeof fr = {
   title: "Mobility · Road to Level 1",
@@ -45,8 +45,8 @@ const en: typeof fr = {
     ["Transfer", "Practise accurate foot placement on low, stable supports."],
     ["Consolidate", "Repeat useful movement without compensation or worsening symptoms."],
     ["Review", "Compare against the first week and decide next steps with a clinician."],
-  ] as typeof fr.stages,
-  checks: ["Comfortable foot placement (cm / each side)", "Hip control (small range)", "Supported balance (seconds / each side)", "Standardized chair rises", "Symptoms and next-day recovery"] as typeof fr.checks,
+  ],
+  checks: ["Comfortable foot placement (cm / each side)", "Hip control (small range)", "Supported balance (seconds / each side)", "Standardized chair rises", "Symptoms and next-day recovery"],
 };
 export function mobilityRoadDictionary(locale: Locale) {
   return locale === "en" ? en : fr;
