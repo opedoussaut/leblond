@@ -769,8 +769,46 @@ test("B — guided climber: assess, plan, schedule, execute, review, reassess", 
   // Start → record sets across exercises → pause/resume → refresh → finish.
   await page.getByRole("button", { name: /Démarrer la séance/ }).click();
   await expect(page.getByRole("timer")).toBeVisible();
-  await page.getByRole("button", { name: /Valider la série/ }).click(); // warm-up, 10 min
-  await expect(page.getByText("Enregistré")).toBeVisible();
+  // Fullscreen denial must still give a focused viewport, with real wake-lock status.
+  await page.evaluate(() => {
+    const button = document.querySelector('button[aria-label="Plein écran"]');
+    const root = button?.closest('section')?.parentElement?.parentElement;
+    if (!root) throw new Error("Missing session player root");
+    Object.defineProperty(root, "requestFullscreen", { configurable: true, value: () => Promise.reject(new Error("Fullscreen denied")) });
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: {
+      request: async () => {
+        const sentinel = Object.assign(new EventTarget(), {
+          released: false,
+          release: async () => {
+            sentinel.released = true;
+            sentinel.dispatchEvent(new Event("release"));
+            document.documentElement.dataset.focusWakeReleased = "true";
+          },
+        });
+        return sentinel;
+      },
+    } });
+  });
+  await page.getByRole("button", { name: "Plein écran", exact: true }).click();
+  const focus = page.getByRole("dialog", { name: "Mode focus" });
+  await expect(focus).toBeVisible();
+  await expect(focus.getByText("Écran maintenu allumé")).toBeVisible();
+  await expect(focus.getByRole("navigation", { name: "Exercices" })).toHaveCount(0);
+  await expect(focus.getByRole("timer")).toBeVisible();
+  await focus.getByRole("button", { name: /Valider la série/ }).click(); // warm-up, 10 min
+  await expect(focus.getByText("Enregistré")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(focus).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Exercices" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plein écran", exact: true })).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("data-focus-wake-released", "true");
+  await expect(page.getByRole("listitem").filter({ hasText: "Série 1" })).toBeVisible();
+  await page.evaluate(() => {
+    Reflect.deleteProperty(navigator, "wakeLock");
+    const root = document.querySelector('button[aria-label="Plein écran"]')?.closest('section')?.parentElement?.parentElement;
+    if (root) Reflect.deleteProperty(root, "requestFullscreen");
+    delete document.documentElement.dataset.focusWakeReleased;
+  });
   await page.getByRole("button", { name: /Exercice suivant/ }).click();
   await expect(page.getByRole("heading", { name: "Échauffement des doigts" })).toBeVisible();
   for (let i = 0; i < 2; i++) {
