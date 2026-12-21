@@ -8,6 +8,8 @@ LEBLOND logs climbing and training sessions, keeps each gym's native grades, and
 
 ## Current work
 
+- Training player focus mode (feature branch): single-player fullscreen/viewport fallback, screen wake lock with explicit status, FR/EN labels, safety controls retained. Full CI validation pending; production not changed.
+
 - `develop` includes the 24-week Mobility Level 1 roadmap and private weekly reviews. See [#232](https://github.com/opedoussaut/leblond/pull/232) and [#233](https://github.com/opedoussaut/leblond/pull/233).
 - The exercise media update and Mobility Level 1 continuation content were in review at the snapshot date. See [#231](https://github.com/opedoussaut/leblond/pull/231) and [#235](https://github.com/opedoussaut/leblond/pull/235).
 - `main` is the release branch. The latest release merge at the snapshot date was [#229](https://github.com/opedoussaut/leblond/pull/229).
