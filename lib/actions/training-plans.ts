@@ -69,7 +69,7 @@ export async function followTrainingPlan(planId: string | null, today: string): 
  * Follows a programme of the catalogue from today: it is copied into the climber's own
  * programmes (in their language), or the copy made earlier is reused, then followed.
  */
-export async function followCatalogueProgramme(catalogueId: string, today: string): Promise<{ ok: true; id: string } | { ok: false; error: "invalid" | "limit" | "unknown" }> {
+export async function followCatalogueProgramme(catalogueId: string, today: string, refresh = false): Promise<{ ok: true; id: string } | { ok: false; error: "invalid" | "limit" | "unknown" }> {
   const viewer = await requireViewer();
   const entry = catalogueProgramme(catalogueId);
   if (!entry || !z.iso.date().safeParse(today).success) return { ok: false, error: "invalid" };
@@ -79,8 +79,9 @@ export async function followCatalogueProgramme(catalogueId: string, today: strin
     .eq("user_id", viewer.userId).eq("name", plan.name).order("updated_at", { ascending: false }).limit(1).maybeSingle();
   if (findError) return { ok: false, error: "unknown" };
   let id = existing?.id;
-  if (!id) {
-    const saved = await saveTrainingPlan(plan);
+  if (!id || refresh) {
+    // `refresh`: the copy made earlier takes the catalogue's current version (Road to 6A, whose séances evolve).
+    const saved = await saveTrainingPlan(id ? { ...plan, id } : plan);
     if (!saved.ok) return saved;
     id = saved.id;
   }

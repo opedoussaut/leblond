@@ -114,7 +114,8 @@ describe("away training equipment", () => {
     expect(sessionEquipment(AWAY_SESSION_BY_KEY.get("hanches-60")!)).toEqual({ required: ["FLOOR", "WALL"], optional: ["CHAIR"] });
     const upper = sessionEquipment(AWAY_SESSION_BY_KEY.get("haut-du-corps-60")!);
     expect(upper.required).toContain("LONG_BAND");
-    expect(upper.optional).toEqual(["MINI_BAND"]);
+    // The kneeling lat stretch is drawn with elbows on a chair (no-chair version in its alternative).
+    expect(upper.optional).toEqual(["CHAIR", "MINI_BAND"]);
   });
 
   it("never claims bands replace finger training", () => {

@@ -174,6 +174,15 @@ export function canTransition(from: TrainingStatus, to: TrainingStatus): boolean
 }
 
 /**
+ * Sets an exercise expects in total: one-hand exercises (Road to 6A no-hangs)
+ * are planned per hand, so both hands count; null when no target is set.
+ */
+export function plannedSetCount(e: Pick<TrainingExercise, "targetSets" | "instructions">): number | null {
+  if (!e.targetSets) return null;
+  return e.instructions.perHand ? e.targetSets * 2 : e.targetSets;
+}
+
+/**
  * Active training time in whole seconds, derived only from timestamps so it
  * stays correct when the app is backgrounded, the phone sleeps or the page
  * reloads. Paused time is excluded.

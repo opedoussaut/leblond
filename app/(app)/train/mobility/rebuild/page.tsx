@@ -74,6 +74,16 @@ export default async function RebuildPage() {
       </div>
     </section>
 
+    <section className="leblond-premium-surface space-y-3 p-5 sm:p-6">
+      <h2 className="text-lg font-bold">{locale === "fr" ? "Objectif niveau 1 · 24 semaines" : "Road to Level 1 · 24 weeks"}</h2>
+      <p className="text-sm text-ink-2">{locale === "fr"
+        ? "Un bilan fonctionnel chaque semaine, sans modifier le cycle de 12 semaines déjà planifié ni forcer les amplitudes bloquées."
+        : "A functional review every week, without changing your existing 12-week session calendar or forcing blocked ranges."}</p>
+      <Link href="/train/mobility/road-to-level-1" className={buttonClass("secondary", "md")}>
+        {locale === "fr" ? "Voir les 24 semaines" : "View the 24-week roadmap"} <IconNext />
+      </Link>
+    </section>
+
     <section aria-labelledby="rebuild-cycle" className="space-y-3">
       <h2 id="rebuild-cycle" className="text-lg font-bold">{r.cycle} · {fmt(r.phase, { n: phase })} · {fmt(r.minutes, { n: PHASE_MINUTES[phase] })}</h2>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

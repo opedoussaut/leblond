@@ -343,14 +343,16 @@ export async function pauseTrainingSession(sessionId: string, paused: boolean): 
   if (!s) return { ok: false, error: "not_found" };
   if (s.status !== "IN_PROGRESS") return { ok: false, error: "state" };
   const now = new Date();
+  let error: { code?: string } | null = null;
   if (paused && !s.paused_at) {
-    await viewer.supabase.from("training_sessions").update({ paused_at: now.toISOString() }).eq("id", s.id).is("paused_at", null);
+    ({ error } = await viewer.supabase.from("training_sessions").update({ paused_at: now.toISOString() }).eq("id", s.id).is("paused_at", null));
   } else if (!paused && s.paused_at) {
     const extra = Math.max(0, Math.round((now.getTime() - new Date(s.paused_at).getTime()) / 1000));
-    await viewer.supabase.from("training_sessions")
+    ({ error } = await viewer.supabase.from("training_sessions")
       .update({ paused_at: null, paused_seconds: Math.min(86400, s.paused_seconds + extra) })
-      .eq("id", s.id).eq("paused_at", s.paused_at);
+      .eq("id", s.id).eq("paused_at", s.paused_at));
   }
+  if (error) return { ok: false, error: "unknown" };
   revalidatePath("/train/sessions/" + s.id);
   return { ok: true, data: undefined };
 }

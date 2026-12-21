@@ -4,7 +4,7 @@ import {
   milestoneView, nextSession, rankLimiters, rescheduleMissed, roadProgress, weeklyPoints,
   type Milestone, type MilestoneView, type RouteAttempt, type StopReason,
 } from "@/lib/analytics/road-to-6a";
-import { roadConfigOf, type RoadConfig } from "@/lib/training/road-to-6a/programme";
+import { roadConfigOf, roadPlanIsCurrent, type RoadConfig } from "@/lib/training/road-to-6a/programme";
 import { climbStrain, strainOf } from "@/lib/training/away";
 import { ROAD_KEY_PREFIX, ROAD_SESSION_BY_KEY, roadSessionOf, type RecentDay, type RoadDone } from "@/lib/training/road-to-6a";
 import { PLAN_COLUMNS, planFromRow, type TrainingPlanInput } from "@/lib/training/plans";
@@ -180,11 +180,13 @@ export async function loadRoadState(supabase: ServerSupabase, today: string) {
     ? nextSession({ config, week: view.week, weekday: progress.weekday, doneThisWeek: progress.doneThisWeek, history: progress.done, recent, today, loadRatio })
     : null;
   const limiterRanking = rankLimiters({
-    attempts, sessionLimiters: limiters, planned: progress.plannedSoFar, done: progress.doneSinceStart,
+    attempts, targetGrade: milestone.grade, sessionLimiters: limiters, planned: progress.plannedSoFar, done: progress.doneSinceStart,
     stackedHardDays: progress.stackedHardDays, painfulSessions: progress.painfulSessions,
   });
   const reschedule = rescheduleMissed({ startsOn: milestone.startsOn, today, config, progress, history });
-  return { milestone, config, attempts, progress, view, next, reschedule, limiters: limiterRanking, points: weeklyPoints(milestone, attempts, today) };
+  // A plan copied before the programme was revised: the page offers to start again with the current one.
+  const planCurrent = plan ? roadPlanIsCurrent(plan, config) : true;
+  return { milestone, config, planCurrent, attempts, progress, view, next, reschedule, limiters: limiterRanking, points: weeklyPoints(milestone, attempts, today) };
 }
 
 export type RoadState = NonNullable<Awaited<ReturnType<typeof loadRoadState>>>;

@@ -197,12 +197,14 @@ export function nextSession(input: {
 
 /* ── Limiting factor ───────────────────────────────────────────────────── */
 
-export const LIMITERS = ["RESI", "CONTI", "FINGERS", "TECHNIQUE", "MOBILITY", "EFFORT", "VOLUME", "RECOVERY"] as const;
+export const LIMITERS = ["CONTI", "RESI", "FINGERS", "TECHNIQUE", "MOBILITY", "EFFORT", "VOLUME", "RECOVERY"] as const;
 export type Limiter = (typeof LIMITERS)[number];
 
 export type LimiterInput = {
   /** Route lines since the start of the programme. */
   attempts: readonly RouteAttempt[];
+  /** The goal's grade ("6a"): pump on routes well below it points at continuity, near it at résistance. */
+  targetGrade?: string;
   /** Limiters ticked in climbing-session summaries since the start (STRENGTH, ENDURANCE, TECHNIQUE, MOBILITY…). */
   sessionLimiters: readonly string[];
   /** Programme séances planned so far and done (completed or interrupted). */
@@ -220,25 +222,39 @@ export const LIMITER_MIN_OBSERVATIONS = 3;
 
 /**
  * Ranks the possible limits from the logged evidence (counts, never a single
- * measured value). Editorial weights: a pump-driven stop mid-route points at
- * résistance; fingers opening with little pump at finger strength; pump high
- * even on easy, clean lines at continuity. Returns the factors with any
- * evidence, highest first, or an empty list when there are fewer than
- * LIMITER_MIN_OBSERVATIONS observations: one séance never characterises a climber.
+ * measured value). Editorial weights, keeping the qualities apart: pump that
+ * stops you, or runs high, on routes two grades or more below the goal points
+ * at continuity (aerobic capacity); a pump-driven stop mid-route near the goal,
+ * with easier routes fine, at résistance; fingers opening with little pump at
+ * finger strength. Without a goal grade, a mid-route pump stop counts for both
+ * continuity and résistance. Returns the factors with any evidence, highest
+ * first (continuity first on a tie: it comes first in a cycle), or an empty
+ * list when there are fewer than LIMITER_MIN_OBSERVATIONS observations: one
+ * séance never characterises a climber.
  */
 export function rankLimiters(input: LimiterInput): LimiterScore[] {
   const observations = input.attempts.length + input.sessionLimiters.length;
   if (observations < LIMITER_MIN_OBSERVATIONS) return [];
   const count = (f: (a: RouteAttempt) => boolean) => input.attempts.filter(f).length;
   const tick = (l: string) => input.sessionLimiters.filter((x) => x === l).length;
-  const pumpStopsMid = count((a) => a.stopReason === "PUMP" && (a.reachedPct === null || (a.reachedPct >= 30 && a.reachedPct < 100)));
+  const target = input.targetGrade ? routeGradeIndex(input.targetGrade) : -1;
+  // French grades step by half grades ("5c", "5c+"): two grades below = four steps.
+  const easy = (a: RouteAttempt) => target >= 0 && routeGradeIndex(a.grade) >= 0 && routeGradeIndex(a.grade) <= target - 4;
+  const near = (a: RouteAttempt) => target < 0 || routeGradeIndex(a.grade) > target - 4;
+  const midRoute = (a: RouteAttempt) => a.reachedPct === null || (a.reachedPct >= 30 && a.reachedPct < 100);
+  const pumpStopsMid = count((a) => a.stopReason === "PUMP" && midRoute(a) && near(a));
+  const pumpStopsEasy = count((a) => a.stopReason === "PUMP" && easy(a));
+  const pumpedEasy = count((a) => easy(a) && a.stopReason !== "PUMP" && a.pump !== null && a.pump >= 5);
+  const unknownTarget = target < 0 ? pumpStopsMid : 0;
   const openingLowPump = count((a) => a.stopReason === "FINGERS_OPENING" && (a.pump ?? 10) <= 5);
   const openingHighPump = count((a) => a.stopReason === "FINGERS_OPENING" && (a.pump ?? 0) > 5);
   const pumpedClean = count((a) => a.pump !== null && a.pump >= 7 && (a.result === "ONSIGHT" || a.result === "FLASH" || a.result === "REDPOINT"));
+  const endurance = tick("ENDURANCE");
   const ratio = input.planned > 0 ? input.done / input.planned : 1;
   const scores: LimiterScore[] = [
-    { factor: "RESI", score: 2 * pumpStopsMid + openingHighPump + tick("ENDURANCE"), evidence: { pumpStopsMid, openingHighPump, endurance: tick("ENDURANCE") } },
-    { factor: "CONTI", score: 2 * pumpedClean + (tick("ENDURANCE") > 0 && pumpedClean > 0 ? 1 : 0), evidence: { pumpedClean } },
+    { factor: "CONTI", score: 2 * pumpStopsEasy + pumpedEasy + 2 * pumpedClean + 2 * unknownTarget + endurance,
+      evidence: { pumpStopsEasy, pumpedEasy, pumpedClean, endurance } },
+    { factor: "RESI", score: 2 * pumpStopsMid + openingHighPump + endurance, evidence: { pumpStopsMid, openingHighPump, endurance } },
     { factor: "FINGERS", score: 2 * openingLowPump + tick("STRENGTH"), evidence: { openingLowPump, strength: tick("STRENGTH") } },
     { factor: "TECHNIQUE", score: 2 * count((a) => a.stopReason === "TECHNIQUE") + tick("TECHNIQUE"), evidence: { stops: count((a) => a.stopReason === "TECHNIQUE"), ticks: tick("TECHNIQUE") } },
     { factor: "MOBILITY", score: tick("MOBILITY") + tick("FLEXIBILITY"), evidence: { ticks: tick("MOBILITY") + tick("FLEXIBILITY") } },
@@ -251,7 +267,7 @@ export function rankLimiters(input: LimiterInput): LimiterScore[] {
 
 /** The séance that works a limiting factor, for the complementary weeks 13–24. */
 export const LIMITER_SESSION: Record<Limiter, string> = {
-  RESI: "voie-resi-01", CONTI: "voie-conti-01", FINGERS: "force-01", TECHNIQUE: "voie-tech-01",
+  RESI: "voie-resi-02", CONTI: "voie-conti-01", FINGERS: "force-01", TECHNIQUE: "voie-tech-01",
   MOBILITY: "mobilite-03", EFFORT: "voie-projet-6a", VOLUME: "voie-conti-01", RECOVERY: "mobilite-03",
 };
 

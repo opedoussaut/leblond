@@ -149,4 +149,28 @@ update public.mobility_enrollments set clinical_review_on = '2020-01-01';
 reset role;
 select pg_temp.expect((select clinical_review_on = '2026-12-15' from public.mobility_enrollments where id = :'enr_a'), 'B''s update touched nothing');
 
+-- ── Road to Level 1 weekly review: owner-only, no spoofing ─────────────
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"e1200000-0000-0000-0000-00000000000a","email":"reb-a@rebuild.test","role":"authenticated"}', false);
+insert into public.mobility_road_reviews (user_id,enrollment_id,week,step_left_cm,step_right_cm,back_pain)
+values ('e1200000-0000-0000-0000-00000000000a',:'enr_a',1,5,7,3);
+select pg_temp.expect((select count(*)=1 from public.mobility_road_reviews where week=1),
+  'A sees their own week 1 review');
+select pg_temp.expect_error(format($road$insert into public.mobility_road_reviews
+  (user_id,enrollment_id,week,notes)
+  values ('e1200000-0000-0000-0000-00000000000a',%L,1,'duplicate')$road$,:'enr_a'),
+  'weekly reviews cannot be duplicated');
+select pg_temp.expect_error(format($road$update public.mobility_road_reviews
+  set week=2 where enrollment_id=%L$road$,:'enr_a'),
+  'week cannot be rewritten');
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"e1200000-0000-0000-0000-00000000000b","email":"reb-b@rebuild.test","role":"authenticated"}', false);
+select pg_temp.expect((select count(*)=0 from public.mobility_road_reviews),
+  'B cannot see A weekly reviews');
+select pg_temp.expect_error(format($road$insert into public.mobility_road_reviews
+  (user_id,enrollment_id,week,notes)
+  values ('e1200000-0000-0000-0000-00000000000b',%L,2,'spoof')$road$,:'enr_a'),
+  'B cannot create reviews under A enrollment');
+reset role;
+
 \echo 'mobility_rebuild.test.sql: all assertions passed'

@@ -233,7 +233,7 @@ describe("Patrick Road to 6A context", () => {
   it("gives the goal, the phase, the next séance, the last 3 lines and the limiter, all computed", () => {
     const ctx = buildCoachContext({ ...base, roadTo6a: road });
     expect(ctx.roadTo6a).toMatchObject({
-      status: "IN_PROGRESS", config: "A", week: 5, phase: { name: "Résistance" },
+      status: "IN_PROGRESS", config: "A", week: 5, phase: { name: "Puissance aérobie" },
       next: { level: 2, held: false, swappedFrom: null }, limiter: { factor: "RESI", evidence: { pumpStopsMid: 3 } }, stackedHard: false,
     });
     expect(ctx.roadTo6a?.lastAttempts).toHaveLength(3);
