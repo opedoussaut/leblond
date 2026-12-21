@@ -124,10 +124,11 @@ export default async function TrainingSessionPage({ params }: PageProps<"/train/
       <RebuildCheckIn locale={locale} sessionId={session.id} resume={session.status === "INTERRUPTED"} />
       {session.status === "PLANNED" ? <RebuildPostponeButton locale={locale} sessionId={session.id} /> : null}
     </> : null}
-    {rebuild && running ? <RebuildStopPanel locale={locale} sessionId={session.id} /> : null}
+
     {d1Open ? <RebuildFollowUp locale={locale} sessionId={session.id} /> : null}
 
     {running ? <TrainingPlayer locale={locale} session={session} exercises={exercises} ego={ego}
+      safetyPanel={rebuild ? <RebuildStopPanel locale={locale} sessionId={session.id} /> : null}
       climbs={climbs.map((c) => ({ id: c.id, label: `${c.gyms?.name ?? "Session"} · ${formatDate(c.started_at, locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` }))} /> : null}
 
     {finished ? <SessionSummary locale={locale} session={session} exercises={exercises} /> : null}
