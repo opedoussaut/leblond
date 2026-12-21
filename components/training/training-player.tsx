@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { Maximize, Minimize } from "lucide-react";
+import { useTrainingFocus } from "./use-training-focus";
 import { egoTimeline } from "@/lib/analytics/alter-ego";
 import {
   changeTrainingStatus, completeTrainingSession, deleteTrainingSet, pauseTrainingSession,
@@ -68,13 +70,15 @@ function updatePending(sessionId: string, fn: (list: SaveSetInput[]) => SaveSetI
 const sameSet = (a: Pick<SaveSetInput, "exerciseId" | "setIndex">, b: Pick<SaveSetInput, "exerciseId" | "setIndex">) =>
   a.exerciseId === b.exerciseId && a.setIndex === b.setIndex;
 
-export function TrainingPlayer({ locale, session, exercises: initial, climbs, ego = null }: {
+export function TrainingPlayer({ locale, session, exercises: initial, climbs, ego = null, safetyPanel }: {
   locale: Locale; session: TrainingSession; exercises: TrainingExercise[]; climbs: ClimbOption[];
+  safetyPanel?: ReactNode;
   ego?: { name: string; factor: number; portrait?: RivalPortraitId; avatar?: number; photo?: string | null; rivalPhoto?: string | null } | null;
 }) {
   const t = trainingSessionDictionary(locale);
   const c = coachSessionsDictionary(locale);
   const router = useRouter();
+  const focus = useTrainingFocus();
   const [exercises, setExercises] = useState(initial);
   const [index, setIndex] = useState(Math.min(session.currentIndex, Math.max(0, initial.length - 1)));
   const [pausedAt, setPausedAt] = useState(session.pausedAt);
@@ -156,7 +160,8 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   function goTo(i: number) {
     const clamped = Math.max(0, Math.min(exercises.length - 1, i));
     setIndex(clamped); setNotice("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (focus.active) focus.containerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
     start(async () => { await setCurrentExercise(session.id, clamped); });
   }
 
@@ -279,14 +284,24 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
   const m = mobilityDictionary(locale);
   const warned = !!mob && current.sets.some((s) => s.flags?.length);
 
-  return <div className="space-y-5 pb-6">
-    <section aria-label={t.player} className="sticky top-0 z-20 -mx-4 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:static md:mx-0 md:rounded-2xl md:border md:bg-surface md:px-5">
-      <div className="flex items-center justify-between gap-3">
+  return <div ref={focus.containerRef} role={focus.active ? "dialog" : undefined} aria-modal={focus.active || undefined}
+    aria-label={focus.active ? t.focusMode : undefined}
+    className={cn(focus.active && "fixed inset-0 z-[100] h-dvh w-full overflow-y-auto overscroll-contain bg-bg text-ink")}>
+    <div className={cn("space-y-5 pb-6", focus.active && "mx-auto max-w-6xl px-4 sm:px-8 pb-8")}>
+    {safetyPanel}
+    <section aria-label={t.player} className={cn("sticky top-0 z-20 -mx-4 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:static md:mx-0 md:rounded-2xl md:border md:bg-surface md:px-5", focus.active && "md:sticky md:top-0 md:rounded-t-none")}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-3">{pausedAt ? t.paused : t.elapsed}</p>
           <p className="leblond-number text-3xl tracking-tight" role="timer" aria-live="off">{formatClock(elapsed)}</p>
         </div>
         <div className="flex items-center gap-2">
+          <button ref={focus.toggleRef} type="button" onClick={focus.active ? focus.exit : focus.enter}
+            aria-label={focus.active ? t.exitFocus : t.enterFocus} aria-pressed={focus.active}
+            className={buttonClass("secondary", "md")}>
+            {focus.active ? <Minimize size={18} aria-hidden="true" /> : <Maximize size={18} aria-hidden="true" />}
+            <span className="hidden sm:inline">{focus.active ? t.exitFocus : t.enterFocus}</span>
+          </button>
           <SoundToggle locale={locale} on={sound} onChange={changeSound} />
           <button type="button" onClick={togglePause} aria-pressed={!!pausedAt}
             className={buttonClass("secondary", "md")}>
@@ -303,7 +318,10 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
       <p className="mt-2 text-xs font-semibold text-ink-2">
         {fmt(t.exerciseOf, { n: index + 1, total: exercises.length })} · {progress}%
       </p>
-      {ego ? <AlterEgoLane locale={locale} name={ego.name} phases={egoPhases} exerciseNames={initial.map((e) => e.name)}
+      {focus.active ? <p role="status" className={cn("mt-2 text-xs font-semibold", focus.wakeStatus === "active" ? "text-accent" : "text-ink-2")}>
+        {focus.wakeStatus === "active" ? t.focusWakeActive : focus.wakeStatus === "pending" ? t.focusWakePending : t.focusWakeUnavailable}
+      </p> : null}
+      {ego && !focus.active ? <AlterEgoLane locale={locale} name={ego.name} phases={egoPhases} exerciseNames={initial.map((e) => e.name)}
         elapsed={elapsed} youFraction={progress / 100} portrait={ego.portrait} avatar={ego.avatar} photo={ego.photo} rivalPhoto={ego.rivalPhoto} /> : null}
     </section>
 
@@ -314,9 +332,10 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
       <button type="button" onClick={clearRest} className={buttonClass("secondary", "md", "mt-3")}>{t.skipRest}</button>
     </section> : null}
 
-    <article className="leblond-premium-surface p-5 sm:p-6" aria-labelledby="current-exercise">
+    <article className={cn("leblond-premium-surface p-5 sm:p-6", focus.active && "lg:grid lg:grid-cols-2 lg:gap-6")} aria-labelledby="current-exercise">
+      <div className="min-w-0">
       <p className="leblond-eyebrow text-accent">{t.block[current.block]} · {t.exStatus[current.status]}</p>
-      <h2 id="current-exercise" className="mt-2 text-2xl font-bold tracking-tight">{current.name}</h2>
+      <h2 id="current-exercise" className={cn("mt-2 text-2xl font-bold tracking-tight", focus.active && "text-3xl sm:text-4xl")}>{current.name}</h2>
       {mob ? <MobilityIllustration exerciseId={mob.exerciseId} title={current.name} className="mt-3" />
         : instr.illustration ? <MobilityIllustration exerciseId={instr.illustration} title={current.name} className="mt-3" /> : null}
       {targetLine ? <p className="mt-2 text-base font-bold text-ink">{targetLine}</p> : null}
@@ -339,6 +358,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
         className={cn(linkClass, "mr-4 mt-3 text-sm")}>{c.musclewiki} <IconExternal /></a> : null}
       {instr.demo && demoUrl(instr.demo.url) ? <a href={demoUrl(instr.demo.url)!} target="_blank" rel="noopener noreferrer"
         className={cn(linkClass, "mt-3 text-sm")}>{fmt(c.demo, { site: instr.demo.label })} <IconExternal /></a> : null}
+      {focus.active && instr.safety ? <p className="mt-3 rounded-xl border border-line bg-surface-2 p-3 text-sm text-ink"><strong>{t.safety} :</strong> {pick(instr.safety, locale)}</p> : null}
       {instr.steps?.length || instr.safety || instr.adaptation || current.methodId ? <details className="mt-3 rounded-xl border border-line bg-surface-2 px-3 open:pb-3">
         <summary className="cursor-pointer py-3 text-sm font-bold text-accent">{t.howTo}</summary>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink-2">
@@ -350,7 +370,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
             {mob.mistakes.map((x, i) => <li key={i}>{pick(x, locale)}</li>)}
           </ul>
         </> : null}
-        {instr.safety ? <p className="mt-3 text-sm text-ink"><strong>{t.safety} :</strong> {pick(instr.safety, locale)}</p> : null}
+        {instr.safety && !focus.active ? <p className="mt-3 text-sm text-ink"><strong>{t.safety} :</strong> {pick(instr.safety, locale)}</p> : null}
         {instr.adaptation ? <p className="mt-2 text-sm text-ink-2"><strong>{t.adaptation} :</strong> {pick(instr.adaptation, locale)}</p> : null}
         {current.methodId ? <Link href={"/atlas/" + current.methodId} className={cn(linkClass, "mt-3 text-sm")}>{t.atlasSheet} <IconExternal /></Link> : null}
       </details> : null}
@@ -362,7 +382,8 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
           className={buttonClass("secondary", "md", "mt-3")}>{m.skipRestOfExercise} <IconNext /></button>
       </div> : null}
 
-      <div className="mt-5 border-t border-line pt-5">
+      </div>
+      <div className={cn("mt-5 border-t border-line pt-5", focus.active && "min-w-0 lg:mt-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6")}>
         <h3 className="text-sm font-bold">{t.set} {nextSetIndex}{current.targetSets ? ` / ${current.targetSets}` : ""}</h3>
         {/* Holds, hangs, stretches, repeaters, timed blocks: a timer that beeps. New for every set. */}
         <EffortTimer key={current.id + ":" + nextSetIndex} locale={locale} exercise={current} sound={sound} />
@@ -407,7 +428,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
       </div>
     </div>
 
-    <nav aria-label={t.exercises} className="leblond-premium-surface p-4">
+    <nav aria-label={t.exercises} className="leblond-premium-surface p-4" hidden={focus.active}>
       <h2 className="text-sm font-bold">{t.exercises}</h2>
       <ol className="mt-3 space-y-1.5">
         {exercises.map((e, i) => <li key={e.id}>
@@ -425,6 +446,7 @@ export function TrainingPlayer({ locale, session, exercises: initial, climbs, eg
         <button type="button" onClick={() => setFinishing(true)} className={buttonClass("primary", "md")}>{t.finish}</button>
         <button type="button" onClick={stopEarly} className={dangerLinkClass}>{t.stopEarly}</button>
       </div>}
+    </div>
   </div>;
 }
 
