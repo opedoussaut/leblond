@@ -72,6 +72,21 @@ describe("session picker", () => {
     expect(pickerDurations(entries)).toEqual([30, 60, 90]);
   });
 
+  it("offers Recovery alongside existing categories and combines it with duration and search", () => {
+    const recovery: PickerSession = {
+      id: "recovery", title: "Routine adaptée", objective: "", minutes: 90, exercises: 4,
+      family: family(["easy", "Facile", 1], { key: "recovery-example", title: "Routine adaptée", category: "RECOVERY", tags: [] }),
+    };
+    const mixed = buildPickerEntries([...grid, recovery], "fr", labels);
+    expect(pickerCategories(mixed)).toContain("RECOVERY");
+    expect(pickerCategories(mixed)).toContain("MOBILITY");
+    const filtered = filterPickerEntries(mixed, { query: "recuperation", category: "RECOVERY", minutes: 90 });
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]).toMatchObject({ kind: "family", key: "recovery-example", category: "RECOVERY" });
+    expect(filterPickerEntries(mixed, { query: "", category: "RECOVERY", minutes: 30 })).toHaveLength(0);
+    expect(filterPickerEntries(mixed, { query: "", category: "MOBILITY", minutes: 90 }).some((entry) => entry.kind === "family" && entry.key === "recovery-example")).toBe(false);
+  });
+
   it("starts a family on the middle level at 60 minutes, and finds any value back", () => {
     const d = defaultVariant(souplesse);
     expect([d.level.label, d.variant.minutes]).toEqual(["Raide", 60]);
@@ -98,6 +113,22 @@ describe("coach session family", () => {
     expect(parsed.family?.level.label).toBe("Raide");
     expect(coachSessionSchema.safeParse({ ...base, family: { ...family(["raide", "Raide", 2]), category: "YOGA" } }).success).toBe(false);
     expect(coachSessionSchema.safeParse({ ...base, family: { ...family(["raide", "Raide", 2]), extra: 1 } }).success).toBe(false);
+  });
+
+  it("accepts RECOVERY and classifies legacy private recovery families without changing other sessions", () => {
+    const explicit = family(["easy", "Facile", 1], { key: "recovery-example", category: "RECOVERY" });
+    expect(coachSessionSchema.parse({ ...base, family: explicit }).family?.category).toBe("RECOVERY");
+    const row = { id: "1", user_id: "u", shared: false, slug: base.slug, title: base.title, objective: "", minutes: 90,
+      place: null, author: "CLAUDE", updated_at: "2026-11-21T10:00:00Z" };
+    const read = (f: CoachFamily, shared = false) => coachSessionFromRow({ ...row, shared, content: { exercises: base.exercises, family: f } });
+    for (const category of ["MOBILITY", "STRENGTH", "ENDURANCE"] as const) {
+      const legacy = { ...explicit, category, tags: ["récupération"] };
+      expect(read(legacy)?.family?.category).toBe("RECOVERY");
+      expect(read({ ...legacy, key: "other-family" })?.family?.category).toBe(category);
+      expect(read({ ...legacy, tags: [] })?.family?.category).toBe(category);
+      expect(read(legacy, true)?.family?.category).toBe(category);
+    }
+    expect(read(explicit)?.family?.category).toBe("RECOVERY");
   });
 
   it("ungroups a stored session whose family no longer parses, without hiding it", () => {
