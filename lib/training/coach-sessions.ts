@@ -100,7 +100,7 @@ export const coachSourceSchema = z.object({
 }).strict();
 
 /** What a session trains, for the search filters (coach families and Atlas methods share them). */
-export const SESSION_CATEGORIES = ["MOBILITY", "STRENGTH", "AWAY", "FINGERS", "POWER", "ENDURANCE", "TECHNIQUE", "PREP", "PLANNING"] as const;
+export const SESSION_CATEGORIES = ["MOBILITY", "RECOVERY", "STRENGTH", "AWAY", "FINGERS", "POWER", "ENDURANCE", "TECHNIQUE", "PREP", "PLANNING"] as const;
 export type SessionCategory = (typeof SESSION_CATEGORIES)[number];
 
 /** What the level of a family measures: how stiff the climber is, how hard the session is, or how hard tomorrow's climbing is. */
@@ -165,6 +165,25 @@ type Row = {
   author: string; content: unknown; updated_at: string;
 };
 
+/**
+ * Legacy private recovery families were authored before RECOVERY existed.
+ * An explicit recovery key and tag identify these without changing unrelated
+ * mobility, strength or endurance families. New sessions use RECOVERY directly.
+ */
+function storedCoachFamily(value: unknown, shared: boolean): CoachFamily | null {
+  const result = coachFamilySchema.safeParse(value);
+  if (!result.success) return null;
+  const f = result.data;
+  const legacyCategories: readonly SessionCategory[] = ["MOBILITY", "STRENGTH", "ENDURANCE"];
+  const recoveryTag = f.tags.some((tag) => {
+    const normalized = tag.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    return normalized === "recuperation" || normalized === "recovery";
+  });
+  return !shared && f.key.startsWith("recovery-") && legacyCategories.includes(f.category) && recoveryTag
+    ? { ...f, category: "RECOVERY" }
+    : f;
+}
+
 /** A stored row, re-validated: a row that no longer parses is skipped (null). */
 export function coachSessionFromRow(row: Row): CoachSession | null {
   const content = (row.content && typeof row.content === "object" ? row.content : {}) as Record<string, unknown>;
@@ -172,7 +191,7 @@ export function coachSessionFromRow(row: Row): CoachSession | null {
     slug: row.slug, title: row.title, objective: row.objective, minutes: row.minutes, place: row.place,
     exercises: content.exercises, sources: content.sources ?? [], notes: content.notes ?? "", shared: row.shared,
     // A family that no longer parses only ungroups the session; it never hides it.
-    family: coachFamilySchema.safeParse(content.family).success ? content.family : null,
+    family: storedCoachFamily(content.family, row.shared),
   });
   if (!parsed.success) return null;
   return { ...parsed.data, id: row.id, ownerId: row.user_id, author: row.author === "PATRICK" ? "PATRICK" : "CLAUDE", updatedAt: row.updated_at };

@@ -97,7 +97,8 @@ export function buildPickerEntries(
     families.push({
       kind: "family", key: head.key, title: head.title, summary: head.summary, category: head.category, axis: head.axis,
       levels: sorted, minutes: [...new Set(sorted.flatMap((l) => l.variants.map((v) => v.minutes)))].sort((a, b) => a - b),
-      haystack: haystack(head.title, head.summary, categoryLabels[head.category], ...head.tags,
+      haystack: haystack(head.title, head.summary, categoryLabels[head.category],
+        head.category === "RECOVERY" ? "recovery récupération rééducation rehabilitation" : "", ...head.tags,
         ...list.map((s) => s.title), ...sorted.map((l) => l.label)),
     });
   }

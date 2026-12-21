@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import {
-  Brain, CalendarRange, Dumbbell, Hand, Layers, Luggage, Moon, PencilLine, PersonStanding, Repeat, Search, X, Zap, type LucideIcon,
+  Brain, CalendarRange, Dumbbell, Hand, Layers, Luggage, Moon, PencilLine, PersonStanding, Repeat, Search, Stethoscope, X, Zap, type LucideIcon,
 } from "lucide-react";
 import { formatDuration } from "@/lib/duration";
 import { fmt, type Locale } from "@/lib/i18n";
@@ -17,7 +17,7 @@ import { cn } from "@/components/ui/cn";
 import { fieldClass } from "@/components/ui/field";
 
 export const CATEGORY_ICONS: Record<SessionCategory, LucideIcon> = {
-  MOBILITY: PersonStanding, STRENGTH: Dumbbell, AWAY: Luggage, FINGERS: Hand, POWER: Zap, ENDURANCE: Repeat,
+  MOBILITY: PersonStanding, RECOVERY: Stethoscope, STRENGTH: Dumbbell, AWAY: Luggage, FINGERS: Hand, POWER: Zap, ENDURANCE: Repeat,
   TECHNIQUE: Brain, PREP: Moon, PLANNING: CalendarRange,
 };
 

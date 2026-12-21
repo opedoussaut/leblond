@@ -14,6 +14,7 @@ const fr = {
   minutes: "{n} min",
   categories: {
     MOBILITY: "Mobilité et souplesse",
+    RECOVERY: "Recovery",
     STRENGTH: "Renforcement",
     AWAY: "En déplacement",
     FINGERS: "Doigts",
@@ -55,6 +56,7 @@ const en: typeof fr = {
   minutes: "{n} min",
   categories: {
     MOBILITY: "Mobility and flexibility",
+    RECOVERY: "Recovery",
     STRENGTH: "Strength",
     AWAY: "Away Training",
     FINGERS: "Fingers",
